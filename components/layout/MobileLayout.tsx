@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Search, User, ShieldAlert } from 'lucide-react';
+import { Search, UserCircle2, Heart, MoreHorizontal } from 'lucide-react';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -17,82 +17,43 @@ export function MobileLayout({ children }: MobileLayoutProps) {
     return <>{children}</>;
   }
 
+  const navItems = [
+    { href: '/', label: '혜택 검색', icon: Search, active: pathname === '/' },
+    { href: '/profile', label: '내 프로필', icon: UserCircle2, active: pathname === '/profile' },
+    { href: '/favorites', label: '찜한 혜택', icon: Heart, active: pathname === '/favorites' },
+    { href: '/more', label: '더보기', icon: MoreHorizontal, active: pathname === '/more' },
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-100 flex justify-center py-0 sm:py-6">
-      <div className="w-full max-w-md bg-white min-h-screen sm:min-h-[844px] sm:max-h-[920px] sm:rounded-3xl shadow-xl flex flex-col overflow-hidden border border-slate-200/80 relative">
-        {/* 상단 공통 헤더 */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-sm shadow-blue-500/20">
-              군
-            </div>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
-                나라사랑 혜택
-              </span>
-              <span className="text-[10px] text-slate-600 font-medium -mt-0.5">
-                신한 · 하나 · IBK 통합 검색
-              </span>
-            </div>
-          </Link>
-
-          <div className="flex items-center gap-1.5">
-            <Link
-              href="/profile"
-              className={`px-2.5 py-1 text-xs rounded-full font-medium transition-all flex items-center gap-1 ${
-                pathname === '/profile'
-                  ? 'bg-blue-50 text-blue-600 border border-blue-200'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>프로필</span>
-            </Link>
-            <Link
-              href="/admin"
-              className="p-1.5 text-slate-600 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
-              title="관리자 페이지"
-            >
-              <ShieldAlert className="w-4 h-4" />
-            </Link>
-          </div>
-        </header>
-
+    <div className="min-h-screen bg-[#EEF2F7] flex justify-center py-0 sm:py-6">
+      <div className="w-full max-w-md bg-[#F9FAFC] min-h-screen sm:min-h-[844px] sm:max-h-[920px] sm:rounded-[32px] shadow-2xl shadow-slate-900/10 flex flex-col overflow-hidden border border-slate-200/80 relative">
         {/* 본문 콘텐츠 스크롤 영역 */}
-        <main className="flex-1 overflow-y-auto pb-20">{children}</main>
+        <main className="flex-1 overflow-y-auto pb-24 no-scrollbar">{children}</main>
 
-        {/* 하단 고정 탭 바 */}
-        <nav className="absolute bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-6 py-2.5 flex justify-around items-center z-30 shadow-lg">
-          <Link
-            href="/"
-            className={`flex flex-col items-center gap-1 transition-colors ${
-              pathname === '/' ? 'text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-600'
-            }`}
-          >
-            <Search className="w-5 h-5" />
-            <span className="text-[11px]">혜택 검색</span>
-          </Link>
-          <Link
-            href="/profile"
-            className={`flex flex-col items-center gap-1 transition-colors ${
-              pathname === '/profile' ? 'text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-600'
-            }`}
-          >
-            <User className="w-5 h-5" />
-            <span className="text-[11px]">내 정보/필터</span>
-          </Link>
-          <Link
-            href="/admin"
-            className={`flex flex-col items-center gap-1 transition-colors ${
-              pathname.startsWith('/admin') ? 'text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-600'
-            }`}
-          >
-            <ShieldAlert className="w-5 h-5" />
-            <span className="text-[11px]">관리자</span>
-          </Link>
+        {/* 하단 고정 탭 바 (4탭) */}
+        <nav className="absolute bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-4 pt-2.5 pb-3 flex justify-around items-center z-30">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center gap-1 min-w-[56px] transition-colors ${
+                  item.active
+                    ? 'text-[#4F46E5] font-bold'
+                    : 'text-slate-400 hover:text-slate-600 font-medium'
+                }`}
+              >
+                <Icon
+                  className={`w-6 h-6 ${item.active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`}
+                  fill={item.href === '/favorites' && item.active ? 'currentColor' : 'none'}
+                />
+                <span className="text-[11px] tracking-tight">{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
       </div>
     </div>
   );
 }
-

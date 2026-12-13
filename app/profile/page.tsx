@@ -80,8 +80,8 @@ export default function ProfilePage() {
       </div>
 
       {/* 중요 정책 고지 Alert */}
-      <div className="p-3 bg-blue-50/80 border border-blue-200/80 rounded-2xl flex items-start gap-2.5 text-xs text-blue-900">
-        <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+      <div className="p-3.5 bg-indigo-50/80 border border-indigo-200/80 rounded-2xl flex items-start gap-2.5 text-xs text-indigo-950">
+        <AlertCircle className="w-4 h-4 text-[#4F46E5] shrink-0 mt-0.5" />
         <p className="text-[11px] leading-relaxed">
           <strong>안내:</strong> 프로필은 브라우저(localStorage)에만 안전하게 보관됩니다.
           급여 이체 선택값은 검색 및 필터 목적이며, 서비스가 실제 계좌 금융 거래를 검증한 것이 아닙니다.
@@ -114,7 +114,7 @@ export default function ProfilePage() {
                 <div
                   className={`w-5 h-5 rounded-full flex items-center justify-center border transition-colors ${
                     isChecked
-                      ? 'bg-blue-600 border-blue-600 text-white'
+                      ? 'bg-[#4F46E5] border-[#4F46E5] text-white'
                       : 'border-slate-300 bg-white'
                   }`}
                 >
@@ -147,7 +147,7 @@ export default function ProfilePage() {
                 }}
                 className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all text-center ${
                   isSelected
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    ? 'bg-[#4F46E5] text-white border-[#4F46E5] shadow-sm'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -207,7 +207,7 @@ export default function ProfilePage() {
       <div className="pt-2">
         <button
           onClick={handleSave}
-          className="w-full py-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/20 transition-all"
+          className="w-full py-3.5 bg-[#4F46E5] hover:bg-indigo-700 active:scale-[0.99] text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-500/20 transition-all"
         >
           <Save className="w-4 h-4" />
           <span>프로필 설정 저장하기</span>

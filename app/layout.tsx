@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: '나라사랑카드 혜택 통합 검색 플랫폼',
-  description: '신한, 하나, IBK 나라사랑카드 혜택 통합 검색 및 전월실적 구간별 혜택 비교',
+  title: '혜택모아 · 나라사랑카드 혜택 통합 검색',
+  description: '신한, 하나, IBK 나라사랑카드 혜택 통합 검색 및 전월실적 구간별 맞춤 비교',
 };
 
 export default function RootLayout({
@@ -25,7 +25,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ko" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-slate-100 font-sans">
+      <body className="min-h-full flex flex-col bg-[#F1F4F9] font-sans text-slate-900">
         <MobileLayout>{children}</MobileLayout>
       </body>
     </html>

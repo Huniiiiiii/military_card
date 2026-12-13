@@ -31,7 +31,7 @@ export function CategoryChips({ selectedCategory, onChange }: CategoryChipsProps
             onClick={() => onChange(cat)}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all border ${
               isSelected
-                ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-500/20'
+                ? 'bg-[#4F46E5] text-white border-[#4F46E5] shadow-sm shadow-indigo-500/20'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
