@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+
+narasarang_platform_plan_v3.md
+.agyrules
+narasarang_benefits_seed_v3.sql
