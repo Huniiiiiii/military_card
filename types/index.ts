@@ -120,7 +120,7 @@ export interface CardRule {
 
 export interface UserProfile {
   owned_card_ids: string[];
-  salary_bank: BankName | null;
+  salary_bank: BankName | '기타' | null;
   savings_bank: string | null;
   enlistment_date: string | null;
   military_branch: '육군' | '해군' | '공군' | '해병대' | '기타' | null;

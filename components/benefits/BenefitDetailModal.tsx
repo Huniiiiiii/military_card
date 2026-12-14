@@ -1,26 +1,42 @@
 'use client';
 
 import React from 'react';
-import { Benefit, CardRule } from '@/types';
-import { formatCurrencyKorean, formatBenefit } from '@/lib/benefit-calculator';
-import { X, AlertTriangle, ShieldCheck, Tag, Info } from 'lucide-react';
+import { BankName, Benefit, CardRule } from '@/types';
+import { formatCurrencyKorean, formatBenefit, getMilitaryPayInfo } from '@/lib/benefit-calculator';
+import { X, AlertTriangle, ShieldCheck, Tag, Info, Banknote } from 'lucide-react';
 
 interface BenefitDetailModalProps {
   benefit: Benefit | null;
   cardRules: CardRule[];
+  salaryBank?: BankName | '기타' | null;
   onClose: () => void;
 }
 
-export function BenefitDetailModal({ benefit, cardRules, onClose }: BenefitDetailModalProps) {
+export function BenefitDetailModal({
+  benefit,
+  cardRules,
+  salaryBank = null,
+  onClose,
+}: BenefitDetailModalProps) {
   if (!benefit) return null;
 
   const summary = formatBenefit(benefit);
+  const militaryPay = getMilitaryPayInfo(benefit);
+  const isMySalaryBank = Boolean(
+    salaryBank && salaryBank !== '기타' && benefit.bank_name === salaryBank
+  );
   const rules = benefit.special_rules || {};
+  const cond = rules.conditions || {};
+  const isMilitaryPayWaivedForMe =
+    isMySalaryBank &&
+    Boolean(cond.military_pay_transfer_waives_spend || cond.military_pay_transfer_may_waive_spend);
   const spendTiers = rules.spend_tiers || [];
   const purchaseTiers = rules.purchase_tiers || [];
 
-  // 이 카드의 통합 한도 규칙 찾기
-  const relevantCardRule = cardRules.find((cr) => cr.card_id === benefit.card_id);
+  // 이 카드의 통합 한도 규칙 찾기 (Supabase UUID / Mock card_id 모두 호환)
+  const relevantCardRule = cardRules.find(
+    (cr) => cr.card_id === benefit.card_id || cr.bank_name === benefit.bank_name
+  );
   const isIntegratedCapApplied = rules.limit_scope === 'card_life_service_integrated';
 
   return (
@@ -71,7 +87,9 @@ export function BenefitDetailModal({ benefit, cardRules, onClose }: BenefitDetai
             <div className="bg-blue-50/70 p-3 rounded-xl border border-blue-100/80">
               <span className="text-[11px] font-semibold text-blue-600 block">전월 실적 조건</span>
               <span className="text-xs font-bold text-blue-950 mt-0.5 block">
-                {summary.performanceRangeText}
+                {isMilitaryPayWaivedForMe
+                  ? `실적 면제 (기본: ${summary.performanceRangeText})`
+                  : summary.performanceRangeText}
               </span>
             </div>
             <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-100/80">
@@ -81,6 +99,40 @@ export function BenefitDetailModal({ benefit, cardRules, onClose }: BenefitDetai
               </span>
             </div>
           </div>
+
+          {/* 군 급여 이체 관련 안내 */}
+          {militaryPay.isRelated && (
+            <div
+              className={`rounded-xl p-3 flex items-start gap-2.5 border ${
+                isMySalaryBank
+                  ? 'bg-emerald-50/80 border-emerald-200/80'
+                  : 'bg-sky-50/80 border-sky-200/80'
+              }`}
+            >
+              <Banknote
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  isMySalaryBank ? 'text-emerald-600' : 'text-sky-600'
+                }`}
+              />
+              <div>
+                <span
+                  className={`text-xs font-bold block ${
+                    isMySalaryBank ? 'text-emerald-900' : 'text-sky-900'
+                  }`}
+                >
+                  {militaryPay.label}
+                  {isMySalaryBank && ' · 내 급여은행 적용'}
+                </span>
+                <p
+                  className={`text-[11px] mt-0.5 leading-relaxed ${
+                    isMySalaryBank ? 'text-emerald-800' : 'text-sky-800'
+                  }`}
+                >
+                  {militaryPay.description}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* 1. 전월실적 구간별 상세 혜택 표 (spend_tiers) */}
           {spendTiers.length > 0 ? (
@@ -194,7 +246,7 @@ export function BenefitDetailModal({ benefit, cardRules, onClose }: BenefitDetai
 
           {/* 3. 카드 전체 통합 월 한도 안내 (card_rules) */}
           {isIntegratedCapApplied && relevantCardRule && (
-            <div className="border-2 border-amber-200 bg-amber-50/50 rounded-2xl p-4 space-y-2.5">
+            <div className="border border-amber-200 bg-amber-50/50 rounded-2xl p-4 space-y-2.5">
               <div className="flex items-start gap-2 text-amber-800">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>

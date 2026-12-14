@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Benefit, BankName } from '@/types';
 import { getBenefitRepository } from '@/lib/repositories';
+import { getMilitaryPayInfo } from '@/lib/benefit-calculator';
 import { adminAuthService, AdminUser } from '@/lib/auth/admin-auth';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { BenefitEditModal } from '@/components/admin/BenefitEditModal';
@@ -23,12 +24,8 @@ import Link from 'next/link';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const [adminUser] = useState<AdminUser | null>(() => {
-    if (typeof window !== 'undefined') {
-      return adminAuthService.getAdminSession();
-    }
-    return null;
-  });
+  const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [benefits, setBenefits] = useState<Benefit[]>([]);
@@ -50,33 +47,68 @@ export default function AdminDashboardPage() {
     }
   }, [repository]);
 
-  // 인증 체크 및 초기 데이터 비동기 로드
+  // Supabase Auth 세션 확인 및 상태 변경 구독
   useEffect(() => {
-    if (!adminUser) {
-      router.replace('/admin/login');
-      return;
-    }
-
     let ignore = false;
-    repository.getBenefits().then((data) => {
-      if (!ignore) {
-        setBenefits(data);
-        setLoading(false);
-      }
-    }).catch(() => {
-      if (!ignore) {
-        setLoading(false);
+
+    adminAuthService
+      .getActiveAdminSession()
+      .then((session) => {
+        if (ignore) return;
+        setAdminUser(session);
+        setAuthChecked(true);
+        if (!session) {
+          router.replace('/admin/login');
+        }
+      })
+      .catch(() => {
+        if (ignore) return;
+        setAdminUser(null);
+        setAuthChecked(true);
+        router.replace('/admin/login');
+      });
+
+    const unsubscribe = adminAuthService.onAuthStateChange((user) => {
+      if (ignore) return;
+      setAdminUser(user);
+      if (!user) {
+        router.replace('/admin/login');
       }
     });
 
     return () => {
       ignore = true;
+      unsubscribe();
     };
-  }, [adminUser, router, repository]);
+  }, [router]);
+
+  // 인증 완료 후 데이터 로드
+  useEffect(() => {
+    if (!authChecked || !adminUser) return;
+
+    let ignore = false;
+    repository
+      .getBenefits()
+      .then((data) => {
+        if (!ignore) {
+          setBenefits(data);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!ignore) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [authChecked, adminUser, repository]);
 
   const handleLogout = async () => {
     await adminAuthService.signOut();
-    router.push('/admin/login');
+    router.replace('/admin/login');
   };
 
   const handleOpenEdit = (benefit: Benefit) => {
@@ -122,8 +154,12 @@ export default function AdminDashboardPage() {
 
   const handleResetSeed = async () => {
     if (confirm('모든 혜택 데이터를 SQL 시드 v3 초기 상태로 재설정하시겠습니까? (로컬 수정내역 초기화)')) {
-      await repository.resetToDefaults();
-      await refreshBenefits();
+      try {
+        await repository.resetToDefaults();
+        await refreshBenefits();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : '초기화 중 오류가 발생했습니다.');
+      }
     }
   };
 
@@ -323,9 +359,7 @@ export default function AdminDashboardPage() {
               <tbody className="divide-y divide-slate-100 text-slate-800">
                 {filteredBenefits.map((b) => {
                   const rules = b.special_rules || {};
-                  const isPayTransfer =
-                    rules.conditions?.military_pay_transfer ||
-                    rules.conditions?.military_pay_transfer_may_upgrade;
+                  const isPayTransfer = getMilitaryPayInfo(b).isRelated;
                   const isIntegrated = rules.limit_scope === 'card_life_service_integrated';
 
                   return (

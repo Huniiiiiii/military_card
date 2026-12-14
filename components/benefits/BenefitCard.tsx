@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Benefit } from '@/types';
-import { formatBenefit } from '@/lib/benefit-calculator';
+import { BankName, Benefit } from '@/types';
+import { formatBenefit, getMilitaryPayInfo } from '@/lib/benefit-calculator';
 import {
   Landmark,
+  Banknote,
   CheckCircle2,
   AlertTriangle,
   Info,
@@ -19,6 +20,7 @@ interface BenefitCardProps {
   isBestMatch?: boolean;
   defaultExpanded?: boolean;
   isFavorite?: boolean;
+  salaryBank?: BankName | '기타' | null;
   onToggleFavorite?: (id: string) => void;
   onSelect: (benefit: Benefit) => void;
 }
@@ -70,19 +72,27 @@ export function BenefitCard({
   isBestMatch = false,
   defaultExpanded = false,
   isFavorite = false,
+  salaryBank = null,
   onToggleFavorite,
   onSelect,
 }: BenefitCardProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const summary = formatBenefit(benefit);
+  const militaryPay = getMilitaryPayInfo(benefit);
+  const isMySalaryBank = Boolean(
+    salaryBank && salaryBank !== '기타' && benefit.bank_name === salaryBank
+  );
   const rules = benefit.special_rules || {};
   const cond = rules.conditions || {};
   const rateParts = getRateBadgeParts(benefit);
 
-  const isWaivedOrFree =
-    rules.spend_requirement_waived === true ||
+  const isAlwaysWaived = rules.spend_requirement_waived === true;
+  const isMilitaryPayWaived =
     Boolean(cond.military_pay_transfer_waives_spend) ||
     Boolean(cond.military_pay_transfer_may_waive_spend);
+
+  // 군급여 실적 면제는 프로필에 해당 은행을 급여은행으로 등록한 사용자에게만 바로 면제 안내 표시
+  const isWaivedOrFree = isAlwaysWaived || (isMilitaryPayWaived && isMySalaryBank);
 
   const hasSpendRequirement =
     !isWaivedOrFree && summary.performanceRangeText !== '전월실적 조건 없음';
@@ -98,20 +108,33 @@ export function BenefitCard({
     <div
       className={`bg-white rounded-2xl overflow-hidden transition-all ${
         isBestMatch
-          ? 'border-2 border-[#4F46E5] shadow-md shadow-indigo-500/10'
+          ? 'border border-[#4F46E5]/50 ring-1 ring-[#4F46E5]/15 shadow-sm'
           : 'border border-slate-200/80 shadow-xs hover:border-slate-300'
       }`}
     >
-      {/* BEST MATCH 배너 */}
-      {isBestMatch && (
-        <div className="bg-[#4F46E5] px-4 py-1.5 flex items-center justify-between">
-          <span className="text-[11px] font-extrabold tracking-wider text-white uppercase">
-            BEST MATCH FOR YOU
-          </span>
-        </div>
-      )}
-
       <div className="p-4">
+        {(isBestMatch || militaryPay.isRelated) && (
+          <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+            {isBestMatch && (
+              <span className="inline-block px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold">
+                추천 혜택
+              </span>
+            )}
+            {militaryPay.isRelated && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                  isMySalaryBank
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                    : 'bg-sky-50 text-sky-700 border border-sky-200/80'
+                }`}
+              >
+                <Banknote className="w-3 h-3 shrink-0" />
+                <span>{militaryPay.label}</span>
+                {isMySalaryBank && <span className="text-emerald-600">· 내 급여은행</span>}
+              </span>
+            )}
+          </div>
+        )}
         {/* 상단 카드 정보 & 할인율 */}
         <div className="flex items-start justify-between gap-3">
           <div
@@ -168,14 +191,11 @@ export function BenefitCard({
         {/* 조건 안내 박스 */}
         {isWaivedOrFree ? (
           <div className="mt-3.5 bg-[#ECFDF5] border border-[#D1FAE5] rounded-xl p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[#047857] font-bold text-xs">
-                <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                <span>실적 면제 혜택 적용 중</span>
-              </div>
-              <span className="text-[11px] font-semibold text-[#059669]">조건 충족</span>
+            <div className="flex items-center gap-1.5 text-[#047857] font-bold text-xs">
+              <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
+              <span>실적 면제 혜택</span>
             </div>
-            <p className="text-xs text-[#059669] mt-1.5 leading-relaxed">
+            <p className="text-xs text-[#059669] mt-1 leading-relaxed">
               {rules.spend_requirement_waived
                 ? '전월 실적 조건 없이 즉시 할인 혜택을 받을 수 있습니다.'
                 : '군 급여 이체 조건 달성 시 전월 실적 없이 혜택이 제공됩니다.'}
@@ -192,7 +212,10 @@ export function BenefitCard({
           <div className="mt-3.5 bg-[#F8FAFC] border border-slate-100 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
             <Info className="w-3.5 h-3.5 text-[#4F46E5] shrink-0" />
             <span className="text-xs font-medium text-slate-600 truncate">
-              {rules.rule_notes || '나라사랑카드 결제 시 자동 적용'}
+              {rules.rule_notes ||
+                (militaryPay.isRelated
+                  ? militaryPay.description
+                  : '나라사랑카드 결제 시 자동 적용')}
             </span>
           </div>
         )}

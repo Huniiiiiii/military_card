@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { Benefit, CardRule } from '@/types';
 import { getBenefitRepository } from '@/lib/repositories';
+import { useUserProfile } from '@/lib/storage/profile-storage';
 import { useFavoriteBenefits } from '@/lib/storage/user-prefs-storage';
 import { INITIAL_BENEFITS, INITIAL_CARD_RULES } from '@/data/initial-benefits';
 import { BenefitCard } from '@/components/benefits/BenefitCard';
@@ -14,18 +15,23 @@ export default function FavoritesPage() {
   const [allBenefits, setAllBenefits] = useState<Benefit[]>(INITIAL_BENEFITS);
   const [cardRules, setCardRules] = useState<CardRule[]>(INITIAL_CARD_RULES);
   const [selectedBenefit, setSelectedBenefit] = useState<Benefit | null>(null);
+  const [profile] = useUserProfile();
   const { favoriteIds, toggleFavorite } = useFavoriteBenefits();
 
   const repository = useMemo(() => getBenefitRepository(), []);
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([repository.getBenefits(), repository.getCardRules()]).then(([benefits, rules]) => {
-      if (!ignore) {
-        setAllBenefits(benefits);
-        setCardRules(rules);
-      }
-    });
+    Promise.all([repository.getBenefits(), repository.getCardRules()])
+      .then(([benefits, rules]) => {
+        if (!ignore) {
+          setAllBenefits(benefits);
+          setCardRules(rules);
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load favorites data:', err);
+      });
     return () => {
       ignore = true;
     };
@@ -52,6 +58,7 @@ export default function FavoritesPage() {
               key={benefit.id}
               benefit={benefit}
               isFavorite={true}
+              salaryBank={profile?.salary_bank}
               onToggleFavorite={toggleFavorite}
               onSelect={setSelectedBenefit}
             />
@@ -81,6 +88,7 @@ export default function FavoritesPage() {
       <BenefitDetailModal
         benefit={selectedBenefit}
         cardRules={cardRules}
+        salaryBank={profile?.salary_bank}
         onClose={() => setSelectedBenefit(null)}
       />
     </div>

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: '혜택모아 · 나라사랑카드 혜택 통합 검색',
+  title: '나라픽 · 나라사랑카드 혜택 통합 검색',
   description: '신한, 하나, IBK 나라사랑카드 혜택 통합 검색 및 전월실적 구간별 맞춤 비교',
 };
 

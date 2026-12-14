@@ -35,10 +35,14 @@ export function getPerformanceRangeText(benefit: Benefit): string {
 
   const spendTiers = rules.spend_tiers;
   if (spendTiers && spendTiers.length > 0) {
-    const minSpends = spendTiers
+    // 군급여 이체 전용 우대 구간을 제외한 기본 전월실적 구간 우선 계산
+    const defaultTiers = spendTiers.filter((t) => !t.conditions?.military_pay_transfer);
+    const targetTiers = defaultTiers.length > 0 ? defaultTiers : spendTiers;
+
+    const minSpends = targetTiers
       .map((t) => t.min_spend)
       .filter((s): s is number => s !== undefined);
-    const maxSpends = spendTiers
+    const maxSpends = targetTiers
       .map((t) => t.max_spend)
       .filter((s): s is number => s !== undefined);
 
@@ -149,6 +153,71 @@ export function getMaxBenefitText(benefit: Benefit): string {
   return '한도 약관 확인 필요';
 }
 
+export interface MilitaryPayInfo {
+  isRelated: boolean;
+  label: string;
+  description: string;
+}
+
+/**
+ * 군 급여 이체 관련 여부 및 안내 문구 반환
+ */
+export function getMilitaryPayInfo(benefit: Benefit): MilitaryPayInfo {
+  const rules = benefit.special_rules || {};
+  const cond = rules.conditions || {};
+  const hasTierCondition = Boolean(
+    rules.spend_tiers?.some((t) => t.conditions?.military_pay_transfer)
+  );
+
+  if (cond.military_pay_transfer) {
+    return {
+      isRelated: true,
+      label: '군급여 이체 조건',
+      description: '군 급여 이체 조건 충족 시 제공되는 혜택입니다.',
+    };
+  }
+  if (cond.military_pay_transfer_waives_spend || cond.military_pay_transfer_may_waive_spend) {
+    return {
+      isRelated: true,
+      label: '군급여 시 실적 면제',
+      description: cond.military_pay_transfer_waives_spend
+        ? '군 급여 이체 시 전월 실적 조건이 면제됩니다.'
+        : '군 급여 이체 시 전월 실적 조건이 면제될 수 있습니다.',
+    };
+  }
+  if (cond.military_pay_transfer_changes_tier) {
+    return {
+      isRelated: true,
+      label: '군급여 시 실적 완화',
+      description: '군 급여 이체 시 전월 실적 기준이 완화됩니다.',
+    };
+  }
+  if (cond.military_pay_transfer_may_upgrade) {
+    return {
+      isRelated: true,
+      label: '군급여 이체 우대',
+      description: '군 급여 이체 시 제공 횟수 등 혜택이 우대됩니다.',
+    };
+  }
+  if (
+    cond.military_pay_transfer_or_eligible_issuance ||
+    cond.military_pay_transfer_eligibility_may_apply ||
+    hasTierCondition
+  ) {
+    return {
+      isRelated: true,
+      label: '군급여 관련',
+      description: '군 급여 이체 등 자격 조건이 적용될 수 있습니다.',
+    };
+  }
+
+  return {
+    isRelated: false,
+    label: '',
+    description: '',
+  };
+}
+
 /**
  * 혜택 배지 리스트 반환
  */
@@ -158,15 +227,7 @@ export function getBenefitBadges(benefit: Benefit) {
   const cond = rules.conditions || {};
 
   // 군 급여 이체 우대 배지
-  if (
-    cond.military_pay_transfer ||
-    cond.military_pay_transfer_may_upgrade ||
-    cond.military_pay_transfer_changes_tier ||
-    cond.military_pay_transfer_waives_spend ||
-    cond.military_pay_transfer_may_waive_spend ||
-    cond.military_pay_transfer_or_eligible_issuance ||
-    cond.military_pay_transfer_eligibility_may_apply
-  ) {
+  if (getMilitaryPayInfo(benefit).isRelated) {
     badges.push({ label: '급여이체 우대', variant: 'blue' });
   }
 

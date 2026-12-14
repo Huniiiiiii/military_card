@@ -4,6 +4,7 @@ import React, { useState, useEffect, useTransition, useMemo, useRef } from 'reac
 import Link from 'next/link';
 import { Benefit, BankName, CardRule, SearchFilterState } from '@/types';
 import { getBenefitRepository } from '@/lib/repositories';
+import { parseBankQuery, getLocalExpandedKeywords } from '@/lib/repositories/benefit-search-helper';
 import { useUserProfile } from '@/lib/storage/profile-storage';
 import { useRecentSearches, useFavoriteBenefits } from '@/lib/storage/user-prefs-storage';
 import { INITIAL_BENEFITS, INITIAL_CARD_RULES } from '@/data/initial-benefits';
@@ -11,10 +12,8 @@ import { BankFilterTabs } from '@/components/search/BankFilterTabs';
 import { CategoryChips } from '@/components/search/CategoryChips';
 import { BenefitCard } from '@/components/benefits/BenefitCard';
 import { BenefitDetailModal } from '@/components/benefits/BenefitDetailModal';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import {
-  Shield,
-  Bell,
-  UserCog,
   ChevronRight,
   ShoppingCart,
   TrainFront,
@@ -26,6 +25,9 @@ import {
   SlidersHorizontal,
   CheckCircle2,
   RefreshCcw,
+  ArrowUp,
+  Minus,
+  Sparkles,
 } from 'lucide-react';
 
 const QUICK_CATEGORIES = [
@@ -57,7 +59,7 @@ const QUICK_CATEGORIES = [
 
 const POPULAR_KEYWORDS = [
   { rank: 1, keyword: 'IBK 나라사랑카드 혜택', query: 'IBK', badge: 'NEW' as const },
-  { rank: 2, keyword: '군인 적금 금리 비교', query: '적금', badge: 'DASH' as const },
+  { rank: 2, keyword: 'PX·군마트 최대 50% 할인', query: 'PX', badge: 'DASH' as const },
   { rank: 3, keyword: '휴가 중 영화 할인', query: '영화', badge: 'UP' as const },
 ];
 
@@ -68,6 +70,19 @@ const CATEGORY_DISPLAY_MAP: Record<string, string> = {
   '카페/외식': '카페/외식',
 };
 
+const ROLLING_PLACEHOLDERS = [
+  '예) 올영, 다이소 할인 쿠폰',
+  '예) 스벅, 메가커피 카페 할인',
+  '예) PX 군마트 최대 50% 혜택',
+  '예) 신한, 하나, IBK 은행별 혜택',
+  '예) 배민, 쿠팡이츠 배달 캐시백',
+  '예) KTX, SRT 휴가 기차 할인',
+];
+
+const ROLLING_PLACEHOLDER_ITEMS = [...ROLLING_PLACEHOLDERS, ROLLING_PLACEHOLDERS[0]];
+const PLACEHOLDER_INTERVAL_MS = 10000;
+const PLACEHOLDER_TRANSITION_MS = 500;
+
 export default function HomePage() {
   const [keyword, setKeyword] = useState('');
   const [bankFilter, setBankFilter] = useState<BankName | 'ALL'>('ALL');
@@ -75,13 +90,19 @@ export default function HomePage() {
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [salaryTransferOnly, setSalaryTransferOnly] = useState(false);
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
-  const [showBellToast, setShowBellToast] = useState(false);
 
   const [benefits, setBenefits] = useState<Benefit[]>(INITIAL_BENEFITS);
   const [cardRules, setCardRules] = useState<CardRule[]>(INITIAL_CARD_RULES);
   const [profile] = useUserProfile();
   const [selectedBenefit, setSelectedBenefit] = useState<Benefit | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [normalizedResult, setNormalizedResult] = useState<{
+    query: string;
+    keywords: string[];
+  } | null>(null);
+  const [isNormalizing, setIsNormalizing] = useState(false);
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const [placeholderTransition, setPlaceholderTransition] = useState(true);
 
   const { recentSearches, addSearch, removeSearch, clearSearches } = useRecentSearches();
   const { favoriteIds, toggleFavorite } = useFavoriteBenefits();
@@ -96,21 +117,53 @@ export default function HomePage() {
     ownedOnly ||
     salaryTransferOnly;
 
+  // 메인 검색창 예시 검색어 10초 간격 세로 롤링
+  useEffect(() => {
+    if (isSearchMode) return;
+
+    const interval = setInterval(() => {
+      setPlaceholderTransition(true);
+      setPlaceholderIndex((prev) =>
+        prev >= ROLLING_PLACEHOLDERS.length ? 1 : prev + 1
+      );
+    }, PLACEHOLDER_INTERVAL_MS);
+
+    return () => clearInterval(interval);
+  }, [isSearchMode]);
+
+  useEffect(() => {
+    if (placeholderIndex !== ROLLING_PLACEHOLDERS.length) return;
+
+    const resetTimer = setTimeout(() => {
+      setPlaceholderTransition(false);
+      setPlaceholderIndex(0);
+    }, PLACEHOLDER_TRANSITION_MS);
+
+    return () => clearTimeout(resetTimer);
+  }, [placeholderIndex]);
+
   // 카드 통합 한도 규칙 로드
   useEffect(() => {
     let ignore = false;
-    repository.getCardRules().then((rules) => {
-      if (!ignore) {
-        setCardRules(rules);
-      }
-    });
+    repository
+      .getCardRules()
+      .then((rules) => {
+        if (!ignore) {
+          setCardRules(rules);
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load card rules:', err);
+      });
     return () => {
       ignore = true;
     };
   }, [repository]);
 
-  // 검색 및 필터 변경 시 데이터 조회
+  // 검색 및 필터 변경 시 데이터 조회 (로컬 줄임말/초성/오타 보정 + Gemini 자연어 보강)
   useEffect(() => {
+    let ignore = false;
+    const trimmed = keyword.trim();
     const filterState: SearchFilterState = {
       keyword,
       bankFilter,
@@ -118,11 +171,77 @@ export default function HomePage() {
       ownedOnly,
       salaryTransferOnly,
     };
+    const { detectedBank, remainingTokens } = parseBankQuery(trimmed);
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     startTransition(async () => {
-      const results = await repository.searchBenefits(keyword, filterState, profile);
-      setBenefits(results);
+      try {
+        const results = await repository.searchBenefits(keyword, filterState, profile);
+        if (ignore) return;
+        setBenefits(results);
+
+        // 은행 단독 검색이거나 짧은 단일 키워드/줄임말이 로컬에서 이미 정확히 매칭된 경우 AI 재검색 생략
+        const isPureBankQuery = Boolean(detectedBank && remainingTokens.length === 0);
+        const isCrispLocalMatch = results.length > 0 && remainingTokens.length <= 1;
+
+        if (trimmed.length < 2 || isPureBankQuery || isCrispLocalMatch) {
+          setNormalizedResult(null);
+          setIsNormalizing(false);
+          return;
+        }
+
+        // 로컬 검색 결과가 없거나 복합 자연어 질문인 경우 Gemini로 검색어 확장
+        timer = setTimeout(async () => {
+          if (ignore) return;
+          setIsNormalizing(true);
+          try {
+            const res = await fetch('/api/search/normalize', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ query: trimmed }),
+            });
+            if (!res.ok || ignore) return;
+
+            const data = await res.json();
+            const aiKeywords: string[] = Array.isArray(data?.normalizedKeywords)
+              ? data.normalizedKeywords
+              : [];
+
+            if (!ignore && data?.usedGemini && aiKeywords.length > 0) {
+              setNormalizedResult({ query: trimmed, keywords: aiKeywords });
+              const expandedQuery = aiKeywords.join(' ');
+              const effectiveFilterState: SearchFilterState =
+                detectedBank && filterState.bankFilter === 'ALL'
+                  ? { ...filterState, bankFilter: detectedBank }
+                  : filterState;
+              const aiResults = await repository.searchBenefits(
+                expandedQuery,
+                effectiveFilterState,
+                profile
+              );
+              if (!ignore && aiResults.length > 0) {
+                setBenefits(aiResults);
+              }
+            } else if (!ignore) {
+              setNormalizedResult(null);
+            }
+          } catch (err) {
+            console.warn('Gemini query normalization skipped:', err);
+          } finally {
+            if (!ignore) {
+              setIsNormalizing(false);
+            }
+          }
+        }, 350);
+      } catch (err) {
+        console.warn('Failed to search benefits:', err);
+      }
     });
+
+    return () => {
+      ignore = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [keyword, bankFilter, categoryFilter, ownedOnly, salaryTransferOnly, profile, repository]);
 
   const handleResetFilters = () => {
@@ -161,14 +280,40 @@ export default function HomePage() {
     }
   };
 
+  const activeNormalizedKeywords =
+    keyword.trim().length >= 2 && normalizedResult?.query === keyword.trim()
+      ? normalizedResult.keywords
+      : [];
+
+  const localExpandedKeywords = useMemo(
+    () => (keyword.trim().length >= 2 ? getLocalExpandedKeywords(keyword) : []),
+    [keyword]
+  );
+
   const activeCategoryLabel =
     categoryFilter !== 'ALL' ? CATEGORY_DISPLAY_MAP[categoryFilter] || categoryFilter : '';
 
-  const profileStatusText = profile?.salary_bank
-    ? `${profile.salary_bank} 프로필 적용 중`
-    : profile?.owned_card_ids?.length
-    ? `내 보유 카드 ${profile.owned_card_ids.length}개 설정됨`
-    : '전체 카드 프로필 적용 중';
+  const ownedCardCount = profile?.owned_card_ids?.length || 0;
+  const hasSalaryBank = Boolean(profile?.salary_bank && profile.salary_bank !== '기타');
+
+  const profileStatusText =
+    ownedCardCount > 0 && hasSalaryBank
+      ? `보유 카드 ${ownedCardCount}개 · ${profile.salary_bank} 급여이체 적용 중`
+      : hasSalaryBank
+      ? `${profile.salary_bank} 급여이체 프로필 적용 중`
+      : ownedCardCount > 0
+      ? `내 보유 카드 ${ownedCardCount}개 설정됨`
+      : '전체 카드 프로필 적용 중';
+
+  const profileCtaText =
+    ownedCardCount > 0 || hasSalaryBank
+      ? `내 프로필 관리 (${[
+          ownedCardCount > 0 ? `카드 ${ownedCardCount}개` : null,
+          hasSalaryBank ? `${profile.salary_bank} 급여` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')})`
+      : '프로필 등록하기';
 
   // ------------------------------------------------------------------
   // 1. 홈 랜딩 화면 (이미지 1)
@@ -176,110 +321,47 @@ export default function HomePage() {
   if (!isSearchMode) {
     return (
       <div className="min-h-full bg-[#F9FAFC]">
-        {/* 상단 헤더 */}
-        <header className="px-5 pt-4 pb-2 flex items-center justify-between bg-[#F9FAFC]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#4F46E5] flex items-center justify-center text-white shadow-sm shadow-indigo-500/30">
-              <Shield className="w-4 h-4 fill-white/20" />
-            </div>
-            <span className="text-[19px] font-extrabold tracking-tight text-slate-900">
-              혜택모아
-            </span>
-          </div>
+        <div className="px-5 pt-6 pb-6 space-y-5">
+          {/* 0. 상단 중앙 브랜드 로고 */}
+          <BrandLogo className="pt-1 pb-1" />
 
-          <button
-            type="button"
-            onClick={() => {
-              setShowBellToast(true);
-              setTimeout(() => setShowBellToast(false), 2500);
-            }}
-            className="p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors relative"
-            aria-label="알림"
-          >
-            <Bell className="w-5 h-5" />
-          </button>
-        </header>
-
-        {showBellToast && (
-          <div className="mx-5 mt-1 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium text-center shadow-md">
-            최신 나라사랑카드 약관 혜택이 반영되어 있습니다.
-          </div>
-        )}
-
-        <div className="px-5 pt-3 pb-6 space-y-6">
-          {/* 군 생활 정보 등록 배너 카드 */}
-          <Link
-            href="/profile"
-            className="block rounded-2xl bg-gradient-to-br from-[#5B4DF4] via-[#4F46E5] to-[#4338CA] p-5 text-white relative overflow-hidden shadow-lg shadow-indigo-500/20 active:scale-[0.99] transition-transform"
-          >
-            <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 pointer-events-none" />
-            <div className="absolute -right-2 -bottom-8 w-24 h-24 rounded-full bg-white/10 pointer-events-none" />
-            <UserCog className="w-16 h-16 text-white/15 absolute right-4 bottom-3 pointer-events-none" />
-
-            <div className="relative z-10">
-              <p className="text-xs font-medium text-indigo-100">더 정확한 혜택 계산을 위해</p>
-              <h1 className="text-[19px] font-extrabold tracking-tight mt-1">
-                내 군 생활 정보 등록하기
-              </h1>
-              <div className="mt-3.5 inline-flex items-center gap-0.5 text-xs font-semibold text-white/95">
-                <span>
-                  {profile?.salary_bank || profile?.owned_card_ids?.length
-                    ? '프로필 수정하러 가기'
-                    : '지금 설정하러 가기'}
-                </span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </div>
-            </div>
-          </Link>
-
-          {/* 검색 입력창 + AI 검색 안내 */}
-          <div className="space-y-2.5">
-            <form onSubmit={handleSearchSubmit}>
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => handleHomeInputChange(e.target.value)}
-                placeholder="'밤에 타는 것' 혹은 '펴니점' 검색"
-                className="w-full bg-white border border-slate-200/90 rounded-2xl px-4 py-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 text-center focus:text-left shadow-xs focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:border-[#4F46E5] transition-all"
-              />
-            </form>
-
-            <div className="flex items-center justify-center gap-2 px-1">
-              <span className="px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold shrink-0">
-                AI 검색
-              </span>
-              <span className="text-[11px] text-slate-400 truncate">
-                &ldquo;오타가 있어도, 문장으로 물어봐도 찰떡같이 찾아요&rdquo;
-              </span>
-            </div>
-          </div>
-
-          {/* 자주 찾는 혜택 (4개 아이콘 그리드) */}
-          <section className="space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">자주 찾는 혜택</h2>
-            <div className="grid grid-cols-4 gap-3">
-              {QUICK_CATEGORIES.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={() => handleSelectQuickCategory(item.category)}
-                    className="flex flex-col items-center gap-2 group"
-                  >
-                    <div className="w-full aspect-square bg-white rounded-2xl border border-slate-100 shadow-xs flex items-center justify-center group-hover:border-indigo-200 group-hover:shadow-md transition-all group-active:scale-95">
-                      <Icon className={`w-6 h-6 ${item.iconColor}`} />
+          {/* 1. 검색 입력창 */}
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+            <Search className="w-4 h-4 text-slate-400 absolute left-4 pointer-events-none z-10" />
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => handleHomeInputChange(e.target.value)}
+              aria-label="혜택 검색"
+              className="w-full bg-white border border-slate-200/90 rounded-2xl pl-10 pr-4 py-3.5 text-sm font-medium text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:border-[#4F46E5] transition-all"
+            />
+            {!keyword && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-10 right-4 h-5 overflow-hidden"
+              >
+                <div
+                  className={
+                    placeholderTransition
+                      ? 'transition-transform duration-500 ease-in-out'
+                      : ''
+                  }
+                  style={{ transform: `translateY(-${placeholderIndex * 20}px)` }}
+                >
+                  {ROLLING_PLACEHOLDER_ITEMS.map((text, idx) => (
+                    <div
+                      key={`${idx}-${text}`}
+                      className="h-5 leading-5 text-sm font-medium text-slate-400 truncate"
+                    >
+                      {text}
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-600 group-hover:text-slate-900">
-                      {item.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+                  ))}
+                </div>
+              </div>
+            )}
+          </form>
 
-          {/* 최근 검색어 */}
+          {/* 2. 최근 검색어 */}
           {recentSearches.length > 0 && (
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -319,9 +401,43 @@ export default function HomePage() {
             </section>
           )}
 
-          {/* 인기 검색 키워드 */}
+          {/* 3. 자주 찾는 혜택 (4개 아이콘 그리드) */}
+          <section className="space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">자주 찾는 혜택</h2>
+            <div className="grid grid-cols-4 gap-3">
+              {QUICK_CATEGORIES.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => handleSelectQuickCategory(item.category)}
+                    className="flex flex-col items-center gap-2 group"
+                  >
+                    <div className="w-full aspect-square bg-white rounded-2xl border border-slate-100 shadow-xs flex items-center justify-center group-hover:border-indigo-200 group-hover:shadow-md transition-all group-active:scale-95">
+                      <Icon className={`w-6 h-6 ${item.iconColor}`} />
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-600 group-hover:text-slate-900">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 4. 프로필 등록 문구 */}
+          <Link
+            href="/profile"
+            className="flex items-center justify-between rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-3 text-white shadow-xs active:scale-[0.99] transition-all"
+          >
+            <span className="text-sm font-bold tracking-tight">{profileCtaText}</span>
+            <ChevronRight className="w-4 h-4 text-white/90" />
+          </Link>
+
+          {/* 5. 실시간 검색 순위 */}
           <section className="space-y-2.5">
-            <h2 className="text-sm font-extrabold text-slate-900">인기 검색 키워드</h2>
+            <h2 className="text-sm font-extrabold text-slate-900">실시간 검색 순위</h2>
             <div className="space-y-1">
               {POPULAR_KEYWORDS.map((item) => (
                 <button
@@ -344,10 +460,10 @@ export default function HomePage() {
                     </span>
                   )}
                   {item.badge === 'DASH' && (
-                    <span className="text-xs font-bold text-slate-300">-</span>
+                    <Minus className="w-3.5 h-3.5 text-slate-300" />
                   )}
                   {item.badge === 'UP' && (
-                    <span className="text-[10px] font-bold text-rose-500">▲</span>
+                    <ArrowUp className="w-3.5 h-3.5 text-rose-500" />
                   )}
                 </button>
               ))}
@@ -381,7 +497,7 @@ export default function HomePage() {
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder={activeCategoryLabel || '혜택, 가맹점, 카드 검색'}
+            placeholder={activeCategoryLabel || '가맹점, 줄임말(올영·스벅), 은행 검색'}
             className="w-full bg-[#F1F5F9] text-slate-900 placeholder:text-slate-600 pl-9 pr-8 py-2 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:bg-white transition-all"
           />
           {keyword && (
@@ -425,7 +541,7 @@ export default function HomePage() {
                   : 'bg-white border-slate-200 text-slate-600'
               }`}
             >
-              급여이체 우대만 보기
+              {hasSalaryBank ? `${profile.salary_bank} 급여이체 우대만 보기` : '급여이체 우대만 보기'}
             </button>
             <button
               type="button"
@@ -457,6 +573,18 @@ export default function HomePage() {
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
               <span>{profileStatusText}</span>
             </div>
+            {(isNormalizing || activeNormalizedKeywords.length > 0 || localExpandedKeywords.length > 0) && (
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-[#4F46E5] text-[11px] font-semibold">
+                  <Sparkles className="w-3 h-3" />
+                  {isNormalizing
+                    ? 'AI 검색어 정리 중...'
+                    : activeNormalizedKeywords.length > 0
+                    ? `AI 검색어: ${activeNormalizedKeywords.join(' · ')}`
+                    : `연관 검색: ${localExpandedKeywords.join(' · ')}`}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* 전체 / 내 카드 토글 */}
@@ -481,7 +609,7 @@ export default function HomePage() {
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
-              내 카드
+              내 카드{ownedCardCount > 0 ? ` (${ownedCardCount})` : ''}
             </button>
           </div>
         </div>
@@ -507,6 +635,7 @@ export default function HomePage() {
                 isBestMatch={index === 0}
                 defaultExpanded={index === 0}
                 isFavorite={favoriteIds.includes(benefit.id)}
+                salaryBank={profile?.salary_bank}
                 onToggleFavorite={toggleFavorite}
                 onSelect={setSelectedBenefit}
               />
@@ -538,6 +667,7 @@ export default function HomePage() {
       <BenefitDetailModal
         benefit={selectedBenefit}
         cardRules={cardRules}
+        salaryBank={profile?.salary_bank}
         onClose={() => setSelectedBenefit(null)}
       />
     </div>

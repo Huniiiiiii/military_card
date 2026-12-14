@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { UserProfile, BankName } from '@/types';
-import { getStoredProfile, saveStoredProfile, DEFAULT_USER_PROFILE } from '@/lib/storage/profile-storage';
-import { Check, ShieldCheck, ArrowLeft, RotateCcw, AlertCircle, Save } from 'lucide-react';
+import { useUserProfile, DEFAULT_USER_PROFILE } from '@/lib/storage/profile-storage';
+import { Check, ArrowLeft, RotateCcw, AlertCircle } from 'lucide-react';
 
 const CARDS_OPTIONS: Array<{ id: string; name: string; bank: BankName; color: string }> = [
   { id: 'card-shinhan', name: '신한카드 나라사랑카드 체크', bank: '신한은행', color: 'border-blue-500 bg-blue-50/50 text-blue-900' },
@@ -17,35 +17,34 @@ const MILITARY_BRANCHES = ['육군', '해군', '공군', '해병대', '기타'] 
 
 export default function ProfilePage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<UserProfile>(() => {
-    if (typeof window !== 'undefined') {
-      return getStoredProfile();
-    }
-    return DEFAULT_USER_PROFILE;
-  });
+  const [profile, saveProfile] = useUserProfile();
   const [isSaved, setIsSaved] = useState(false);
 
+  const updateProfile = (updater: (prev: UserProfile) => UserProfile) => {
+    const next = updater(profile);
+    saveProfile(next);
+    setIsSaved(false);
+  };
+
   const handleToggleCard = (cardId: string) => {
-    setProfile((prev) => {
+    updateProfile((prev) => {
       const exists = prev.owned_card_ids.includes(cardId);
       const updatedCards = exists
         ? prev.owned_card_ids.filter((id) => id !== cardId)
         : [...prev.owned_card_ids, cardId];
       return { ...prev, owned_card_ids: updatedCards };
     });
-    setIsSaved(false);
   };
 
   const handleSave = () => {
-    saveStoredProfile(profile);
+    saveProfile(profile);
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2500);
   };
 
   const handleReset = () => {
     if (confirm('프로필 설정을 기본값으로 초기화하시겠습니까?')) {
-      setProfile(DEFAULT_USER_PROFILE);
-      saveStoredProfile(DEFAULT_USER_PROFILE);
+      saveProfile(DEFAULT_USER_PROFILE);
       setIsSaved(true);
     }
   };
@@ -139,11 +138,10 @@ export default function ProfilePage() {
                 key={bank}
                 type="button"
                 onClick={() => {
-                  setProfile((prev) => ({
+                  updateProfile((prev) => ({
                     ...prev,
-                    salary_bank: bank === '기타' ? null : (bank as BankName),
+                    salary_bank: prev.salary_bank === bank ? null : bank,
                   }));
-                  setIsSaved(false);
                 }}
                 className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all text-center ${
                   isSelected
@@ -171,8 +169,10 @@ export default function ProfilePage() {
                 key={branch}
                 type="button"
                 onClick={() => {
-                  setProfile((prev) => ({ ...prev, military_branch: branch }));
-                  setIsSaved(false);
+                  updateProfile((prev) => ({
+                    ...prev,
+                    military_branch: prev.military_branch === branch ? null : branch,
+                  }));
                 }}
                 className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
                   isSelected
@@ -196,8 +196,7 @@ export default function ProfilePage() {
           type="date"
           value={profile.enlistment_date || ''}
           onChange={(e) => {
-            setProfile((prev) => ({ ...prev, enlistment_date: e.target.value }));
-            setIsSaved(false);
+            updateProfile((prev) => ({ ...prev, enlistment_date: e.target.value || null }));
           }}
           className="w-full bg-white text-slate-900 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
         />
@@ -207,16 +206,15 @@ export default function ProfilePage() {
       <div className="pt-2">
         <button
           onClick={handleSave}
-          className="w-full py-3.5 bg-[#4F46E5] hover:bg-indigo-700 active:scale-[0.99] text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-500/20 transition-all"
+          className="w-full py-3.5 bg-[#4F46E5] hover:bg-indigo-700 active:scale-[0.99] text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
         >
-          <Save className="w-4 h-4" />
           <span>프로필 설정 저장하기</span>
         </button>
 
         {isSaved && (
           <div className="mt-2.5 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-medium text-center flex items-center justify-center gap-1.5 animate-in fade-in duration-200">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>프로필이 성공적으로 저장되었습니다!</span>
+            <Check className="w-4 h-4 text-emerald-600" />
+            <span>프로필이 저장되었습니다.</span>
           </div>
         )}
       </div>

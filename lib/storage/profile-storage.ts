@@ -4,11 +4,11 @@ import { UserProfile } from '@/types';
 const STORAGE_KEY_PROFILE = 'narasarang_user_profile_v3';
 
 export const DEFAULT_USER_PROFILE: UserProfile = {
-  owned_card_ids: ['card-shinhan', 'card-ibk'], // 기본으로 대표 2개 선택 가능
-  salary_bank: '신한은행',
-  savings_bank: '신한은행',
-  enlistment_date: '2025-03-10',
-  military_branch: '육군',
+  owned_card_ids: [],
+  salary_bank: null,
+  savings_bank: null,
+  enlistment_date: null,
+  military_branch: null,
 };
 
 export function getStoredProfile(): UserProfile {

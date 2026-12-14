@@ -49,7 +49,15 @@ function BenefitEditModalInner({
 
   // 기본 필드 변경
   const handleChange = <K extends keyof Benefit>(field: K, value: Benefit[K]) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      if (field === 'bank_name') {
+        const bank = value as BankName;
+        const mappedCardId =
+          bank === '신한은행' ? 'card-shinhan' : bank === '하나은행' ? 'card-hana' : 'card-ibk';
+        return { ...prev, bank_name: bank, card_id: mappedCardId };
+      }
+      return { ...prev, [field]: value };
+    });
   };
 
   // 특수 규칙 변경
@@ -319,7 +327,7 @@ function BenefitEditModalInner({
             </div>
 
             {/* 조건 스위치 체크박스 */}
-            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
                 <input
                   type="checkbox"
@@ -337,7 +345,19 @@ function BenefitEditModalInner({
                   onChange={(e) => handleConditionChange('military_pay_transfer', e.target.checked)}
                   className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                <span>군 급여 이체 우대 조건</span>
+                <span>군 급여 이체 조건</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={!!form.special_rules.conditions?.military_pay_transfer_waives_spend}
+                  onChange={(e) =>
+                    handleConditionChange('military_pay_transfer_waives_spend', e.target.checked)
+                  }
+                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>군 급여 이체 시 실적 면제</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">

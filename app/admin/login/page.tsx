@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminAuthService } from '@/lib/auth/admin-auth';
-import { ShieldCheck, Lock, Mail, ArrowLeft, KeyRound } from 'lucide-react';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { ShieldCheck, Lock, Mail, ArrowLeft, KeyRound, Database } from 'lucide-react';
 import Link from 'next/link';
 
 export default function AdminLoginPage() {
@@ -12,6 +13,19 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const isSupabaseLive = isSupabaseConfigured();
+
+  useEffect(() => {
+    let ignore = false;
+    adminAuthService.getActiveAdminSession().then((session) => {
+      if (!ignore && session) {
+        router.replace('/admin');
+      }
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,8 +72,9 @@ export default function AdminLoginPage() {
               <h1 className="text-base font-extrabold text-slate-900">
                 관리자 콘솔 로그인
               </h1>
-              <p className="text-[11px] text-slate-600">
-                Supabase Email Auth 기반 혜택 관리
+              <p className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5">
+                <Database className="w-3 h-3 text-emerald-600" />
+                {isSupabaseLive ? 'Supabase Auth 연결됨' : '로컬 Mock 인증 모드'}
               </p>
             </div>
           </div>
@@ -97,6 +112,7 @@ export default function AdminLoginPage() {
               <Lock className="w-4 h-4 text-slate-600 absolute left-3" />
               <input
                 type="password"
+                required={isSupabaseLive}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -114,22 +130,24 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        <div className="relative border-t border-slate-100 pt-4">
-          <div className="text-center mb-3">
-            <span className="text-[11px] text-slate-600 bg-white px-2">
-              개발 및 테스트 검증용
-            </span>
-          </div>
+        {!isSupabaseLive && (
+          <div className="relative border-t border-slate-100 pt-4">
+            <div className="text-center mb-3">
+              <span className="text-[11px] text-slate-600 bg-white px-2">
+                개발 및 테스트 검증용
+              </span>
+            </div>
 
-          <button
-            onClick={handleQuickMockLogin}
-            type="button"
-            className="w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>테스트 관리자로 바로 시작하기</span>
-          </button>
-        </div>
+            <button
+              onClick={handleQuickMockLogin}
+              type="button"
+              className="w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>테스트 관리자로 바로 시작하기</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
