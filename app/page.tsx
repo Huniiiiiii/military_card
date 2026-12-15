@@ -14,6 +14,15 @@ import { BenefitCard } from '@/components/benefits/BenefitCard';
 import { BenefitDetailModal } from '@/components/benefits/BenefitDetailModal';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import {
+  trackSearch,
+  trackQuickCategory,
+  trackPopularKeyword,
+  trackRecentSearch,
+  trackFilterChange,
+  trackBenefitDetailView,
+  trackFavoriteToggle,
+} from '@/lib/analytics/ga';
+import {
   ChevronRight,
   ShoppingCart,
   TrainFront,
@@ -108,6 +117,7 @@ export default function HomePage() {
   const { favoriteIds, toggleFavorite } = useFavoriteBenefits();
 
   const resultsInputRef = useRef<HTMLInputElement>(null);
+  const lastTrackedSearchRef = useRef<string>('');
   const repository = useMemo(() => getBenefitRepository(), []);
 
   const isSearchMode =
@@ -244,6 +254,44 @@ export default function HomePage() {
     };
   }, [keyword, bankFilter, categoryFilter, ownedOnly, salaryTransferOnly, profile, repository]);
 
+  // 검색어 입력이 안정화된 뒤 GA4 search 이벤트 전송 (800ms 디바운스 + 중복 방지)
+  useEffect(() => {
+    const trimmed = keyword.trim();
+    if (!trimmed) {
+      lastTrackedSearchRef.current = '';
+      return;
+    }
+
+    const usedAi = Boolean(
+      normalizedResult?.query === trimmed && normalizedResult.keywords.length > 0
+    );
+    const signature = `${trimmed}|${bankFilter}|${categoryFilter}|${ownedOnly}|${salaryTransferOnly}|${benefits.length}|${usedAi}`;
+
+    const timer = setTimeout(() => {
+      if (lastTrackedSearchRef.current === signature) return;
+      lastTrackedSearchRef.current = signature;
+      trackSearch({
+        searchTerm: trimmed,
+        resultsCount: benefits.length,
+        bankFilter,
+        categoryFilter,
+        ownedOnly,
+        salaryTransferOnly,
+        usedAi,
+      });
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [
+    keyword,
+    bankFilter,
+    categoryFilter,
+    ownedOnly,
+    salaryTransferOnly,
+    benefits.length,
+    normalizedResult,
+  ]);
+
   const handleResetFilters = () => {
     setKeyword('');
     setBankFilter('ALL');
@@ -259,9 +307,38 @@ export default function HomePage() {
     addSearch(term);
   };
 
-  const handleSelectQuickCategory = (cat: string) => {
+  const handleSelectQuickCategory = (cat: string, label: string) => {
     setKeyword('');
     setCategoryFilter(cat);
+    trackQuickCategory(cat, label);
+  };
+
+  const handleSelectBenefit = (benefit: Benefit) => {
+    setSelectedBenefit(benefit);
+    trackBenefitDetailView({
+      benefitId: benefit.id,
+      benefitTitle: benefit.title,
+      bankName: benefit.bank_name,
+      isMySalaryBank: Boolean(
+        profile?.salary_bank &&
+          profile.salary_bank !== '기타' &&
+          benefit.bank_name === profile.salary_bank
+      ),
+      source: 'search',
+    });
+  };
+
+  const handleToggleFavorite = (benefitId: string) => {
+    const isRemoving = favoriteIds.includes(benefitId);
+    const target = benefits.find((b) => b.id === benefitId);
+    toggleFavorite(benefitId);
+    trackFavoriteToggle({
+      action: isRemoving ? 'remove' : 'add',
+      benefitId,
+      benefitTitle: target?.title,
+      bankName: target?.bank_name,
+      source: 'search',
+    });
   };
 
   const handleHomeInputChange = (val: string) => {
@@ -382,7 +459,10 @@ export default function HomePage() {
                   >
                     <button
                       type="button"
-                      onClick={() => handleTriggerKeywordSearch(term)}
+                      onClick={() => {
+                        trackRecentSearch(term);
+                        handleTriggerKeywordSearch(term);
+                      }}
                       className="hover:text-[#4F46E5] transition-colors"
                     >
                       {term}
@@ -411,7 +491,7 @@ export default function HomePage() {
                   <button
                     key={item.label}
                     type="button"
-                    onClick={() => handleSelectQuickCategory(item.category)}
+                    onClick={() => handleSelectQuickCategory(item.category, item.label)}
                     className="flex flex-col items-center gap-2 group"
                   >
                     <div className="w-full aspect-square bg-white rounded-2xl border border-slate-100 shadow-xs flex items-center justify-center group-hover:border-indigo-200 group-hover:shadow-md transition-all group-active:scale-95">
@@ -443,7 +523,10 @@ export default function HomePage() {
                 <button
                   key={item.rank}
                   type="button"
-                  onClick={() => handleTriggerKeywordSearch(item.query)}
+                  onClick={() => {
+                    trackPopularKeyword(item.rank, item.keyword, item.query);
+                    handleTriggerKeywordSearch(item.query);
+                  }}
                   className="w-full flex items-center justify-between py-2.5 px-1 rounded-xl hover:bg-white/80 transition-colors text-left group"
                 >
                   <div className="flex items-center gap-3.5">
@@ -529,12 +612,28 @@ export default function HomePage() {
       {/* 확장형 상세 필터 패널 */}
       {showFilterDrawer && (
         <div className="bg-white border-b border-slate-100 px-4 py-3 space-y-3">
-          <BankFilterTabs selectedBank={bankFilter} onChange={setBankFilter} />
-          <CategoryChips selectedCategory={categoryFilter} onChange={setCategoryFilter} />
+          <BankFilterTabs
+            selectedBank={bankFilter}
+            onChange={(bank) => {
+              setBankFilter(bank);
+              trackFilterChange('bank', bank);
+            }}
+          />
+          <CategoryChips
+            selectedCategory={categoryFilter}
+            onChange={(cat) => {
+              setCategoryFilter(cat);
+              trackFilterChange('category', cat);
+            }}
+          />
           <div className="flex items-center justify-between pt-0.5">
             <button
               type="button"
-              onClick={() => setSalaryTransferOnly((prev) => !prev)}
+              onClick={() => {
+                const next = !salaryTransferOnly;
+                setSalaryTransferOnly(next);
+                trackFilterChange('salary_transfer_only', next);
+              }}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                 salaryTransferOnly
                   ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
@@ -591,7 +690,10 @@ export default function HomePage() {
           <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
             <button
               type="button"
-              onClick={() => setOwnedOnly(false)}
+              onClick={() => {
+                setOwnedOnly(false);
+                trackFilterChange('owned_only', false);
+              }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                 !ownedOnly
                   ? 'bg-[#4F46E5] text-white shadow-xs shadow-indigo-500/20'
@@ -602,7 +704,10 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => setOwnedOnly(true)}
+              onClick={() => {
+                setOwnedOnly(true);
+                trackFilterChange('owned_only', true);
+              }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                 ownedOnly
                   ? 'bg-[#4F46E5] text-white shadow-xs shadow-indigo-500/20'
@@ -636,8 +741,8 @@ export default function HomePage() {
                 defaultExpanded={index === 0}
                 isFavorite={favoriteIds.includes(benefit.id)}
                 salaryBank={profile?.salary_bank}
-                onToggleFavorite={toggleFavorite}
-                onSelect={setSelectedBenefit}
+                onToggleFavorite={handleToggleFavorite}
+                onSelect={handleSelectBenefit}
               />
             ))}
           </div>

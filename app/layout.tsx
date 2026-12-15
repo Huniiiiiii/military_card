@@ -1,7 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { MobileLayout } from '@/components/layout/MobileLayout';
+import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
+import { getSiteUrl, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/site-config';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -13,9 +15,84 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
+const siteUrl = getSiteUrl();
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
+const naverVerification = process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION?.trim();
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#4F46E5',
+};
+
 export const metadata: Metadata = {
-  title: '나라픽 · 나라사랑카드 혜택 통합 검색',
-  description: '신한, 하나, IBK 나라사랑카드 혜택 통합 검색 및 전월실적 구간별 맞춤 비교',
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    '나라픽',
+    '나라사랑카드',
+    '나라사랑카드 혜택',
+    '나라사랑카드 비교',
+    '신한 나라사랑카드',
+    '하나 나라사랑카드',
+    'IBK 나라사랑카드',
+    '기업은행 나라사랑카드',
+    '군인 카드 혜택',
+    'PX 할인',
+    '군마트 캐시백',
+    '군급여 우대',
+  ],
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'ko_KR',
+    url: siteUrl,
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  verification: {
+    ...(googleVerification ? { google: googleVerification } : {}),
+    ...(naverVerification
+      ? {
+          other: {
+            'naver-site-verification': naverVerification,
+          },
+        }
+      : {}),
+  },
+};
+
+const websiteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE_NAME,
+  alternateName: SITE_TITLE,
+  url: siteUrl,
+  description: SITE_DESCRIPTION,
+  inLanguage: 'ko-KR',
 };
 
 export default function RootLayout({
@@ -26,6 +103,11 @@ export default function RootLayout({
   return (
     <html lang="ko" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[#F1F4F9] font-sans text-slate-900">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
+        <GoogleAnalytics />
         <MobileLayout>{children}</MobileLayout>
       </body>
     </html>

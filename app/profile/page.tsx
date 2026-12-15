@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { UserProfile, BankName } from '@/types';
 import { useUserProfile, DEFAULT_USER_PROFILE } from '@/lib/storage/profile-storage';
+import { trackProfileUpdate } from '@/lib/analytics/ga';
 import { Check, ArrowLeft, RotateCcw, AlertCircle } from 'lucide-react';
 
 const CARDS_OPTIONS: Array<{ id: string; name: string; bank: BankName; color: string }> = [
@@ -23,6 +24,12 @@ export default function ProfilePage() {
   const updateProfile = (updater: (prev: UserProfile) => UserProfile) => {
     const next = updater(profile);
     saveProfile(next);
+    trackProfileUpdate({
+      ownedCardIds: next.owned_card_ids,
+      salaryBank: next.salary_bank,
+      militaryBranch: next.military_branch,
+      hasEnlistmentDate: Boolean(next.enlistment_date),
+    });
     setIsSaved(false);
   };
 

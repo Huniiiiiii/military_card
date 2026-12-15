@@ -9,6 +9,7 @@ import { useFavoriteBenefits } from '@/lib/storage/user-prefs-storage';
 import { INITIAL_BENEFITS, INITIAL_CARD_RULES } from '@/data/initial-benefits';
 import { BenefitCard } from '@/components/benefits/BenefitCard';
 import { BenefitDetailModal } from '@/components/benefits/BenefitDetailModal';
+import { trackBenefitDetailView, trackFavoriteToggle } from '@/lib/analytics/ga';
 import { Heart, Search } from 'lucide-react';
 
 export default function FavoritesPage() {
@@ -42,6 +43,33 @@ export default function FavoritesPage() {
     [allBenefits, favoriteIds]
   );
 
+  const handleSelectBenefit = (benefit: Benefit) => {
+    setSelectedBenefit(benefit);
+    trackBenefitDetailView({
+      benefitId: benefit.id,
+      benefitTitle: benefit.title,
+      bankName: benefit.bank_name,
+      isMySalaryBank: Boolean(
+        profile?.salary_bank &&
+          profile.salary_bank !== '기타' &&
+          benefit.bank_name === profile.salary_bank
+      ),
+      source: 'favorites',
+    });
+  };
+
+  const handleToggleFavorite = (benefitId: string) => {
+    const target = allBenefits.find((b) => b.id === benefitId);
+    toggleFavorite(benefitId);
+    trackFavoriteToggle({
+      action: favoriteIds.includes(benefitId) ? 'remove' : 'add',
+      benefitId,
+      benefitTitle: target?.title,
+      bankName: target?.bank_name,
+      source: 'favorites',
+    });
+  };
+
   return (
     <div className="min-h-full bg-[#F9FAFC] px-5 py-5 space-y-5">
       <div>
@@ -59,8 +87,8 @@ export default function FavoritesPage() {
               benefit={benefit}
               isFavorite={true}
               salaryBank={profile?.salary_bank}
-              onToggleFavorite={toggleFavorite}
-              onSelect={setSelectedBenefit}
+              onToggleFavorite={handleToggleFavorite}
+              onSelect={handleSelectBenefit}
             />
           ))}
         </div>
