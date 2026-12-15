@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: [
-    '나라픽',
+    '나사픽',
     '나라사랑카드',
     '나라사랑카드 혜택',
     '나라사랑카드 비교',

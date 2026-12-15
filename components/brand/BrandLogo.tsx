@@ -72,7 +72,7 @@ export function BrandLogo({ className = '' }: BrandLogoProps) {
           </svg>
         </div>
         <span className="text-[22px] font-black tracking-tight text-slate-900">
-          나라<span className="text-[#4F46E5]">픽</span>
+          나사<span className="text-[#4F46E5]">픽</span>
         </span>
       </div>
       <span
