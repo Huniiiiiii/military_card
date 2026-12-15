@@ -15,9 +15,17 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
+function extractVerificationToken(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const contentMatch = trimmed.match(/content=["']([^"']+)["']/i);
+  return (contentMatch ? contentMatch[1] : trimmed).trim() || undefined;
+}
+
 const siteUrl = getSiteUrl();
-const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
-const naverVerification = process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION?.trim();
+const googleVerification = extractVerificationToken(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION);
+const naverVerification = extractVerificationToken(process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION);
 
 export const viewport: Viewport = {
   width: 'device-width',

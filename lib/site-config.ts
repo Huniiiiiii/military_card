@@ -10,8 +10,9 @@ function normalizeBaseUrl(rawUrl: string): string {
 }
 
 export function getSiteUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return normalizeBaseUrl(process.env.NEXT_PUBLIC_SITE_URL);
+  const customUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (customUrl && !customUrl.includes('your-domain')) {
+    return normalizeBaseUrl(customUrl);
   }
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
     return normalizeBaseUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL);
