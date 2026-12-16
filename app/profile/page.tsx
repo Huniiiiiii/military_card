@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { UserProfile, BankName } from '@/types';
 import { useUserProfile, DEFAULT_USER_PROFILE } from '@/lib/storage/profile-storage';
 import { trackProfileUpdate } from '@/lib/analytics/ga';
-import { Check, ArrowLeft, RotateCcw, AlertCircle } from 'lucide-react';
+import { Check, ArrowLeft, RotateCcw, AlertCircle, Star } from 'lucide-react';
 
 const CARDS_OPTIONS: Array<{ id: string; name: string; bank: BankName; color: string }> = [
   { id: 'card-shinhan', name: '신한카드 나라사랑카드 체크', bank: '신한은행', color: 'border-blue-500 bg-blue-50/50 text-blue-900' },
@@ -26,6 +26,7 @@ export default function ProfilePage() {
     saveProfile(next);
     trackProfileUpdate({
       ownedCardIds: next.owned_card_ids,
+      primaryCardId: next.primary_card_id,
       salaryBank: next.salary_bank,
       militaryBranch: next.military_branch,
       hasEnlistmentDate: Boolean(next.enlistment_date),
@@ -39,7 +40,30 @@ export default function ProfilePage() {
       const updatedCards = exists
         ? prev.owned_card_ids.filter((id) => id !== cardId)
         : [...prev.owned_card_ids, cardId];
-      return { ...prev, owned_card_ids: updatedCards };
+      const updatedPrimary =
+        exists && prev.primary_card_id === cardId ? null : prev.primary_card_id;
+      return {
+        ...prev,
+        owned_card_ids: updatedCards,
+        primary_card_id: updatedPrimary,
+      };
+    });
+  };
+
+  const handleSelectPrimaryCard = (cardId: string) => {
+    updateProfile((prev) => {
+      const isDeselecting = prev.primary_card_id === cardId;
+      if (isDeselecting) {
+        return { ...prev, primary_card_id: null };
+      }
+      const nextOwned = prev.owned_card_ids.includes(cardId)
+        ? prev.owned_card_ids
+        : [...prev.owned_card_ids, cardId];
+      return {
+        ...prev,
+        owned_card_ids: nextOwned,
+        primary_card_id: cardId,
+      };
     });
   };
 
@@ -93,7 +117,45 @@ export default function ProfilePage() {
         </p>
       </div>
 
-      {/* 1. 보유 나라사랑카드 선택 */}
+      {/* 1. 주로 쓰는 나라사랑카드 선택 (단일 선택) */}
+      <div className="space-y-2">
+        <div>
+          <label className="block text-xs font-bold text-slate-900">
+            주로 쓰는 나라사랑카드 (1개만 선택)
+          </label>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            고른 카드 혜택을 더 우선해서 추천하고, 홈에서 바로 몰아볼 수 있어요.
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {CARDS_OPTIONS.map((c) => {
+            const isPrimary = profile.primary_card_id === c.id;
+            const shortLabel =
+              c.bank === '신한은행'
+                ? '신한'
+                : c.bank === '하나은행'
+                ? '하나'
+                : 'IBK';
+            return (
+              <button
+                key={`primary-${c.id}`}
+                type="button"
+                onClick={() => handleSelectPrimaryCard(c.id)}
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
+                  isPrimary
+                    ? 'bg-[#4F46E5] text-white border-[#4F46E5] shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {isPrimary && <Star className="w-3.5 h-3.5 fill-current shrink-0" />}
+                <span>{shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 1-2. 보유 나라사랑카드 선택 */}
       <div className="space-y-2.5">
         <label className="block text-xs font-bold text-slate-900">
           가지고 있는 나라사랑카드 (여러 개 고를 수 있어요)

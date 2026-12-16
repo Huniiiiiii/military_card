@@ -120,6 +120,7 @@ export interface CardRule {
 
 export interface UserProfile {
   owned_card_ids: string[];
+  primary_card_id: string | null;
   salary_bank: BankName | '기타' | null;
   savings_bank: string | null;
   enlistment_date: string | null;

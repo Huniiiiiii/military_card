@@ -137,6 +137,7 @@ export function trackFavoriteToggle(params: {
 
 export function trackProfileUpdate(params: {
   ownedCardIds: string[];
+  primaryCardId?: string | null;
   salaryBank: string | null;
   militaryBranch: string | null;
   hasEnlistmentDate: boolean;
@@ -144,6 +145,7 @@ export function trackProfileUpdate(params: {
   trackEvent('update_profile', {
     owned_card_count: params.ownedCardIds.length,
     owned_cards: params.ownedCardIds.join(',') || 'none',
+    primary_card_id: params.primaryCardId || 'none',
     salary_bank: params.salaryBank || 'none',
     military_branch: params.militaryBranch || 'none',
     has_enlistment_date: params.hasEnlistmentDate,

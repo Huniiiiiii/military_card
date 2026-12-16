@@ -5,6 +5,7 @@ const STORAGE_KEY_PROFILE = 'narasarang_user_profile_v3';
 
 export const DEFAULT_USER_PROFILE: UserProfile = {
   owned_card_ids: [],
+  primary_card_id: null,
   salary_bank: null,
   savings_bank: null,
   enlistment_date: null,
@@ -16,7 +17,7 @@ export function getStoredProfile(): UserProfile {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PROFILE);
     if (!raw) return DEFAULT_USER_PROFILE;
-    return JSON.parse(raw);
+    return { ...DEFAULT_USER_PROFILE, ...JSON.parse(raw) };
   } catch (e) {
     console.warn('Failed to parse user profile from localStorage:', e);
     return DEFAULT_USER_PROFILE;
@@ -52,7 +53,7 @@ function getSnapshot(): UserProfile {
     const raw = localStorage.getItem(STORAGE_KEY_PROFILE);
     if (raw !== cachedRaw) {
       cachedRaw = raw;
-      cachedSnapshot = raw ? JSON.parse(raw) : DEFAULT_USER_PROFILE;
+      cachedSnapshot = raw ? { ...DEFAULT_USER_PROFILE, ...JSON.parse(raw) } : DEFAULT_USER_PROFILE;
     }
   } catch {
     return DEFAULT_USER_PROFILE;

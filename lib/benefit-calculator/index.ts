@@ -288,6 +288,15 @@ const CARD_ID_TO_BANK_MAP: Record<string, BankName> = {
   'card-ibk': 'IBK기업은행',
 };
 
+export function getCardBankById(cardId?: string | null): BankName | null {
+  if (!cardId) return null;
+  if (CARD_ID_TO_BANK_MAP[cardId]) return CARD_ID_TO_BANK_MAP[cardId];
+  if (cardId === '신한은행' || cardId === '하나은행' || cardId === 'IBK기업은행') {
+    return cardId;
+  }
+  return null;
+}
+
 function isBenefitOwnedByUser(benefit: Benefit, ownedCardIds?: string[]): boolean {
   if (!ownedCardIds || ownedCardIds.length === 0) return false;
   if (ownedCardIds.includes(benefit.card_id) || ownedCardIds.includes(benefit.bank_name)) {
@@ -440,6 +449,7 @@ export interface BenefitValueScore {
   estimatedMonthlyCap: number;
   effectiveMinSpend: number;
   isOwnedCard: boolean;
+  isPrimaryCard: boolean;
   isMySalaryBank: boolean;
   isIneligibleSalaryBenefit: boolean;
 }
@@ -449,7 +459,8 @@ export interface BenefitValueScore {
  * - 할인/적립률(최대 35점)
  * - 월 최대 혜택 한도(최대 30점, 통합 한도 공유 시 소폭 감점)
  * - 실적 부담 완화/면제(최대 15점)
- * - 내 보유 카드 일치(+15점) 및 내 급여은행 우대(+18~22점) / 타 은행 급여 필수 혜택 감점(-28점)
+ * - 내 보유 카드 일치(+15점), 주 사용 카드 일치(+16점 추가)
+ * - 내 급여은행 우대(+18~22점) / 타 은행 급여 필수 혜택 감점(-28점)
  */
 export function calculateBenefitValueScore(
   benefit: Benefit,
@@ -462,6 +473,9 @@ export function calculateBenefitValueScore(
   const isMySalaryBank = Boolean(salaryBank && benefit.bank_name === salaryBank);
   const hasOwnedCards = Boolean(profile?.owned_card_ids && profile.owned_card_ids.length > 0);
   const isOwnedCard = hasOwnedCards && isBenefitOwnedByUser(benefit, profile?.owned_card_ids);
+  const isPrimaryCard = Boolean(
+    profile?.primary_card_id && isBenefitOwnedByUser(benefit, [profile.primary_card_id])
+  );
 
   // 1. 실질 할인/적립률 점수 (0 ~ 35점)
   const effectiveRate = getEffectiveRatePercent(benefit);
@@ -484,12 +498,16 @@ export function calculateBenefitValueScore(
     spendScore = -3;
   }
 
-  // 4. 개인화 조건 점수 (보유 카드 & 급여은행)
+  // 4. 개인화 조건 점수 (보유 카드, 주 사용 카드 & 급여은행)
   let personalScore = 0;
   let isIneligibleSalaryBenefit = false;
 
   if (isOwnedCard) {
     personalScore += 15;
+  }
+
+  if (isPrimaryCard) {
+    personalScore += 16;
   }
 
   if (cond.military_pay_transfer) {
@@ -533,6 +551,7 @@ export function calculateBenefitValueScore(
     estimatedMonthlyCap,
     effectiveMinSpend,
     isOwnedCard,
+    isPrimaryCard,
     isMySalaryBank,
     isIneligibleSalaryBenefit,
   };

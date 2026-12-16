@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useTransition, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useTransition, useMemo, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Benefit, BankName, CardRule, SearchFilterState } from '@/types';
 import { getBenefitRepository } from '@/lib/repositories';
 import { parseBankQuery, getLocalExpandedKeywords } from '@/lib/repositories/benefit-search-helper';
+import { getCardBankById } from '@/lib/benefit-calculator';
 import { useUserProfile } from '@/lib/storage/profile-storage';
 import { useRecentSearches, useFavoriteBenefits } from '@/lib/storage/user-prefs-storage';
 import { INITIAL_BENEFITS, INITIAL_CARD_RULES } from '@/data/initial-benefits';
+import { getPopularKeywordsForSlot, getPopularTimeSlot } from '@/data/popular-keywords';
 import { BankFilterTabs } from '@/components/search/BankFilterTabs';
 import { CategoryChips } from '@/components/search/CategoryChips';
 import { BenefitCard } from '@/components/benefits/BenefitCard';
@@ -37,6 +39,9 @@ import {
   ArrowUp,
   Minus,
   Sparkles,
+  Star,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 
 const QUICK_CATEGORIES = [
@@ -66,11 +71,26 @@ const QUICK_CATEGORIES = [
   },
 ];
 
-const POPULAR_KEYWORDS = [
-  { rank: 1, keyword: 'IBK 나라사랑카드 혜택', query: 'IBK', badge: 'NEW' as const },
-  { rank: 2, keyword: 'PX·군마트 최대 50% 할인', query: 'PX', badge: 'DASH' as const },
-  { rank: 3, keyword: '휴가 중 영화 할인', query: '영화', badge: 'UP' as const },
-];
+function subscribePopularSlot(callback: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  let currentSlot = getPopularTimeSlot();
+  const interval = window.setInterval(() => {
+    const nextSlot = getPopularTimeSlot();
+    if (nextSlot !== currentSlot) {
+      currentSlot = nextSlot;
+      callback();
+    }
+  }, 60 * 1000);
+  return () => window.clearInterval(interval);
+}
+
+function getClientPopularSlot() {
+  return getPopularTimeSlot();
+}
+
+function getServerPopularSlot() {
+  return 0;
+}
 
 const CATEGORY_DISPLAY_MAP: Record<string, string> = {
   'PX/군마트': 'PX/편의점',
@@ -97,6 +117,8 @@ export default function HomePage() {
   const [bankFilter, setBankFilter] = useState<BankName | 'ALL'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [ownedOnly, setOwnedOnly] = useState(false);
+  const [selectedOwnedBank, setSelectedOwnedBank] = useState<BankName | null>(null);
+  const [showOwnedCardMenu, setShowOwnedCardMenu] = useState(false);
   const [salaryTransferOnly, setSalaryTransferOnly] = useState(false);
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
 
@@ -115,10 +137,34 @@ export default function HomePage() {
 
   const { recentSearches, addSearch, removeSearch, clearSearches } = useRecentSearches();
   const { favoriteIds, toggleFavorite } = useFavoriteBenefits();
+  const popularSlot = useSyncExternalStore(
+    subscribePopularSlot,
+    getClientPopularSlot,
+    getServerPopularSlot
+  );
+  const popularKeywords = useMemo(
+    () => getPopularKeywordsForSlot(popularSlot, 3),
+    [popularSlot]
+  );
 
   const resultsInputRef = useRef<HTMLInputElement>(null);
+  const ownedDropdownRef = useRef<HTMLDivElement>(null);
   const lastTrackedSearchRef = useRef<string>('');
   const repository = useMemo(() => getBenefitRepository(), []);
+
+  useEffect(() => {
+    if (!showOwnedCardMenu) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        ownedDropdownRef.current &&
+        !ownedDropdownRef.current.contains(event.target as Node)
+      ) {
+        setShowOwnedCardMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [showOwnedCardMenu]);
 
   const isSearchMode =
     keyword.trim().length > 0 ||
@@ -174,9 +220,11 @@ export default function HomePage() {
   useEffect(() => {
     let ignore = false;
     const trimmed = keyword.trim();
+    const effectiveBankFilter: BankName | 'ALL' =
+      ownedOnly && selectedOwnedBank ? selectedOwnedBank : bankFilter;
     const filterState: SearchFilterState = {
       keyword,
-      bankFilter,
+      bankFilter: effectiveBankFilter,
       categoryFilter,
       ownedOnly,
       salaryTransferOnly,
@@ -252,7 +300,7 @@ export default function HomePage() {
       ignore = true;
       if (timer) clearTimeout(timer);
     };
-  }, [keyword, bankFilter, categoryFilter, ownedOnly, salaryTransferOnly, profile, repository]);
+  }, [keyword, bankFilter, categoryFilter, ownedOnly, selectedOwnedBank, salaryTransferOnly, profile, repository]);
 
   // 검색어 입력이 안정화된 뒤 GA4 search 이벤트 전송 (800ms 디바운스 + 중복 방지)
   useEffect(() => {
@@ -297,11 +345,14 @@ export default function HomePage() {
     setBankFilter('ALL');
     setCategoryFilter('ALL');
     setOwnedOnly(false);
+    setSelectedOwnedBank(null);
+    setShowOwnedCardMenu(false);
     setSalaryTransferOnly(false);
     setShowFilterDrawer(false);
   };
 
   const handleTriggerKeywordSearch = (term: string) => {
+    setBankFilter('ALL');
     setCategoryFilter('ALL');
     setKeyword(term);
     addSearch(term);
@@ -367,25 +418,71 @@ export default function HomePage() {
     [keyword]
   );
 
+  const isBankOnlySearch = useMemo(() => {
+    const trimmed = keyword.trim();
+    if (!trimmed) {
+      return bankFilter !== 'ALL';
+    }
+    const { detectedBank, remainingTokens } = parseBankQuery(trimmed);
+    return Boolean(detectedBank && remainingTokens.length === 0);
+  }, [keyword, bankFilter]);
+
   const activeCategoryLabel =
     categoryFilter !== 'ALL' ? CATEGORY_DISPLAY_MAP[categoryFilter] || categoryFilter : '';
 
   const ownedCardCount = profile?.owned_card_ids?.length || 0;
+  const primaryBank = getCardBankById(profile?.primary_card_id);
   const hasSalaryBank = Boolean(profile?.salary_bank && profile.salary_bank !== '기타');
 
-  const profileStatusText =
-    ownedCardCount > 0 && hasSalaryBank
-      ? `내 카드 ${ownedCardCount}개 · ${profile.salary_bank} 급여 기준 최대 혜택순`
-      : hasSalaryBank
-      ? `${profile.salary_bank} 급여 우대 기준 최대 혜택순`
-      : ownedCardCount > 0
-      ? `내 카드 ${ownedCardCount}개 기준 최대 혜택순`
+  const ownedCardOptions = useMemo(() => {
+    const bankSet = new Set<BankName>();
+    for (const id of profile?.owned_card_ids || []) {
+      const bank = getCardBankById(id);
+      if (bank) bankSet.add(bank);
+    }
+    if (primaryBank) {
+      bankSet.add(primaryBank);
+    }
+
+    const toShortLabel = (bank: BankName) =>
+      bank === '신한은행' ? '신한' : bank === '하나은행' ? '하나' : 'IBK';
+    const toCardLabel = (bank: BankName) =>
+      bank === '신한은행'
+        ? '신한 나라사랑카드'
+        : bank === '하나은행'
+        ? '하나 나라사랑카드'
+        : 'IBK 나라사랑카드';
+
+    return Array.from(bankSet)
+      .map((bank) => ({
+        bank,
+        shortLabel: toShortLabel(bank),
+        cardLabel: toCardLabel(bank),
+        isPrimary: bank === primaryBank,
+      }))
+      .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+  }, [profile?.owned_card_ids, primaryBank]);
+
+  const activeOwnedOption =
+    ownedOnly && selectedOwnedBank
+      ? ownedCardOptions.find((opt) => opt.bank === selectedOwnedBank) || null
+      : null;
+
+  const profileStatusText = (() => {
+    const parts = [
+      primaryBank ? `주 사용 ${primaryBank}` : ownedCardCount > 0 ? `내 카드 ${ownedCardCount}개` : null,
+      hasSalaryBank ? `${profile.salary_bank} 급여` : null,
+    ].filter(Boolean);
+
+    return parts.length > 0
+      ? `${parts.join(' · ')} 기준 최대 혜택순`
       : '가장 크게 받을 수 있는 혜택순으로 보고 있어요';
+  })();
 
   const profileCtaText =
-    ownedCardCount > 0 || hasSalaryBank
+    ownedCardCount > 0 || hasSalaryBank || primaryBank
       ? `내 카드·급여은행 바꾸기 (${[
-          ownedCardCount > 0 ? `카드 ${ownedCardCount}개` : null,
+          primaryBank ? `주 사용 ${primaryBank.replace('은행', '').replace('기업', '')}` : ownedCardCount > 0 ? `카드 ${ownedCardCount}개` : null,
           hasSalaryBank ? `${profile.salary_bank} 급여` : null,
         ]
           .filter(Boolean)
@@ -506,20 +603,57 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* 4. 프로필 등록 문구 */}
-          <Link
-            href="/profile"
-            className="flex items-center justify-between rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-3 text-white shadow-xs active:scale-[0.99] transition-all"
-          >
-            <span className="text-sm font-bold tracking-tight">{profileCtaText}</span>
-            <ChevronRight className="w-4 h-4 text-white/90" />
-          </Link>
+          {/* 4. 내 주사용카드 혜택 몰아보기 & 프로필 등록 */}
+          <div className="space-y-2.5">
+            {primaryBank ? (
+              <button
+                type="button"
+                onClick={() => handleTriggerKeywordSearch(primaryBank)}
+                className="w-full flex items-center justify-between rounded-xl bg-white border border-indigo-200 hover:border-indigo-300 hover:bg-indigo-50/40 px-4 py-3 text-slate-900 shadow-xs active:scale-[0.99] transition-all text-left"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Star className="w-4 h-4 text-[#4F46E5] fill-[#4F46E5] shrink-0" />
+                  <span className="text-sm font-bold tracking-tight truncate">
+                    내 주사용카드 혜택 몰아보기
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <span className="text-xs font-bold text-[#4F46E5]">{primaryBank}</span>
+                  <ChevronRight className="w-4 h-4 text-[#4F46E5]" />
+                </div>
+              </button>
+            ) : (
+              <Link
+                href="/profile"
+                className="w-full flex items-center justify-between rounded-xl bg-white border border-slate-200 hover:border-indigo-200 hover:bg-indigo-50/30 px-4 py-3 text-slate-800 shadow-xs active:scale-[0.99] transition-all"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Star className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span className="text-sm font-bold tracking-tight truncate">
+                    내 주사용카드 혜택 몰아보기
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <span className="text-xs font-semibold text-slate-400">카드 고르기</span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+              </Link>
+            )}
+
+            <Link
+              href="/profile"
+              className="flex items-center justify-between rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-3 text-white shadow-xs active:scale-[0.99] transition-all"
+            >
+              <span className="text-sm font-bold tracking-tight">{profileCtaText}</span>
+              <ChevronRight className="w-4 h-4 text-white/90" />
+            </Link>
+          </div>
 
           {/* 5. 실시간 검색 순위 */}
           <section className="space-y-2.5">
             <h2 className="text-sm font-extrabold text-slate-900">지금 인기 있는 혜택</h2>
             <div className="space-y-1">
-              {POPULAR_KEYWORDS.map((item) => (
+              {popularKeywords.map((item) => (
                 <button
                   key={item.rank}
                   type="button"
@@ -609,6 +743,19 @@ export default function HomePage() {
         </button>
       </header>
 
+      {/* 은행 단독 검색 시 검색창 바로 아래 카테고리 칩 노출 */}
+      {isBankOnlySearch && (
+        <div className="bg-white border-b border-slate-100 px-4 py-2">
+          <CategoryChips
+            selectedCategory={categoryFilter}
+            onChange={(cat) => {
+              setCategoryFilter(cat);
+              trackFilterChange('category', cat);
+            }}
+          />
+        </div>
+      )}
+
       {/* 확장형 상세 필터 패널 */}
       {showFilterDrawer && (
         <div className="bg-white border-b border-slate-100 px-4 py-3 space-y-3">
@@ -619,13 +766,15 @@ export default function HomePage() {
               trackFilterChange('bank', bank);
             }}
           />
-          <CategoryChips
-            selectedCategory={categoryFilter}
-            onChange={(cat) => {
-              setCategoryFilter(cat);
-              trackFilterChange('category', cat);
-            }}
-          />
+          {!isBankOnlySearch && (
+            <CategoryChips
+              selectedCategory={categoryFilter}
+              onChange={(cat) => {
+                setCategoryFilter(cat);
+                trackFilterChange('category', cat);
+              }}
+            />
+          )}
           <div className="flex items-center justify-between pt-0.5">
             <button
               type="button"
@@ -686,12 +835,14 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* 전체 / 내 카드 토글 */}
+          {/* 전체 / 내 카드 토글 & 보유 카드 드롭다운 */}
           <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
             <button
               type="button"
               onClick={() => {
                 setOwnedOnly(false);
+                setSelectedOwnedBank(null);
+                setShowOwnedCardMenu(false);
                 trackFilterChange('owned_only', false);
               }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
@@ -702,20 +853,109 @@ export default function HomePage() {
             >
               전체
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setOwnedOnly(true);
-                trackFilterChange('owned_only', true);
-              }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
-                ownedOnly
-                  ? 'bg-[#4F46E5] text-white shadow-xs shadow-indigo-500/20'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              내 카드{ownedCardCount > 0 ? ` (${ownedCardCount})` : ''}
-            </button>
+
+            <div className="relative" ref={ownedDropdownRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (ownedCardOptions.length === 0) {
+                    setOwnedOnly(true);
+                    setSelectedOwnedBank(null);
+                    trackFilterChange('owned_only', true);
+                    return;
+                  }
+                  if (!ownedOnly) {
+                    setOwnedOnly(true);
+                    trackFilterChange('owned_only', true);
+                  }
+                  setShowOwnedCardMenu((prev) => !prev);
+                }}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
+                  ownedOnly
+                    ? 'bg-[#4F46E5] text-white shadow-xs shadow-indigo-500/20'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {activeOwnedOption?.isPrimary && (
+                  <Star className="w-3 h-3 text-amber-300 fill-amber-300 shrink-0" />
+                )}
+                <span>
+                  {activeOwnedOption
+                    ? activeOwnedOption.shortLabel
+                    : `내 카드${ownedCardOptions.length > 0 ? ` (${ownedCardOptions.length})` : ''}`}
+                </span>
+                {ownedCardOptions.length > 0 && (
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      showOwnedCardMenu ? 'rotate-180' : ''
+                    }`}
+                  />
+                )}
+              </button>
+
+              {showOwnedCardMenu && ownedCardOptions.length > 0 && (
+                <div className="absolute right-0 mt-1.5 w-48 bg-white rounded-2xl border border-slate-200/90 shadow-lg shadow-slate-900/10 py-1.5 z-30">
+                  {ownedCardOptions.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOwnedOnly(true);
+                        setSelectedOwnedBank(null);
+                        setShowOwnedCardMenu(false);
+                        trackFilterChange('owned_only', true);
+                      }}
+                      className={`w-full px-3.5 py-2 text-left text-xs font-semibold flex items-center justify-between transition-colors ${
+                        ownedOnly && !selectedOwnedBank
+                          ? 'bg-indigo-50 text-[#4F46E5]'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>내 카드 전체 ({ownedCardOptions.length})</span>
+                      {ownedOnly && !selectedOwnedBank && (
+                        <Check className="w-3.5 h-3.5 text-[#4F46E5] shrink-0" />
+                      )}
+                    </button>
+                  )}
+
+                  {ownedCardOptions.map((opt) => {
+                    const isSelected = ownedOnly && selectedOwnedBank === opt.bank;
+                    return (
+                      <button
+                        key={opt.bank}
+                        type="button"
+                        onClick={() => {
+                          setOwnedOnly(true);
+                          setSelectedOwnedBank(opt.bank);
+                          setShowOwnedCardMenu(false);
+                          if (isBankOnlySearch && keyword.trim()) {
+                            setKeyword(opt.bank);
+                          }
+                          trackFilterChange('bank', opt.bank);
+                        }}
+                        className={`w-full px-3.5 py-2 text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors ${
+                          isSelected
+                            ? 'bg-indigo-50 text-[#4F46E5]'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5 truncate">
+                          <span className="truncate">{opt.cardLabel}</span>
+                          {opt.isPrimary && (
+                            <Star
+                              className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0"
+                              aria-label="주 사용 카드"
+                            />
+                          )}
+                        </span>
+                        {isSelected && (
+                          <Check className="w-3.5 h-3.5 text-[#4F46E5] shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
