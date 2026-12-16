@@ -1,5 +1,5 @@
 import { BankName, Benefit, SearchFilterState, UserProfile } from '@/types';
-import { getMilitaryPayInfo } from '@/lib/benefit-calculator';
+import { calculateBenefitValueScore, getMilitaryPayInfo } from '@/lib/benefit-calculator';
 import {
   expandKoreanToken,
   extractChoseong,
@@ -216,9 +216,23 @@ export function filterAndRankBenefits(
     return true;
   });
 
-  // 2. 검색어가 없거나 은행명 단독 검색인 경우 기본 정렬 반환
+  // 2. 검색어가 없거나 은행명 단독 검색인 경우: 내 조건 기준 최대 혜택 순 정렬
   if (!q || (detectedBank && remainingTokens.length === 0)) {
-    return pool;
+    return [...pool]
+      .map((item) => ({ item, value: calculateBenefitValueScore(item, profile) }))
+      .sort((a, b) => {
+        if (b.value.totalScore !== a.value.totalScore) {
+          return b.value.totalScore - a.value.totalScore;
+        }
+        if (b.value.estimatedMonthlyCap !== a.value.estimatedMonthlyCap) {
+          return b.value.estimatedMonthlyCap - a.value.estimatedMonthlyCap;
+        }
+        if (b.value.effectiveRate !== a.value.effectiveRate) {
+          return b.value.effectiveRate - a.value.effectiveRate;
+        }
+        return a.value.effectiveMinSpend - b.value.effectiveMinSpend;
+      })
+      .map((entry) => entry.item);
   }
 
   // 3. 토큰 확장 (줄임말·동의어·조사 제거) + RRF 유사도 랭킹 계산
@@ -327,17 +341,41 @@ export function filterAndRankBenefits(
       (detailScore > 0 ? 1 / (60 + Math.max(1, 100 - detailScore)) : 0);
 
     const totalMatches = tagScore + titleScore + detailScore;
+    const isDirectMatch = tagScore > 0 || titleScore > 0;
+    const benefitValue = calculateBenefitValueScore(item, profile);
 
     return {
       item,
-      score: rrfScore,
+      rrfScore,
+      isDirectMatch,
+      benefitValue,
       hasMatch: totalMatches > 0,
     };
   });
 
-  return scored
-    .filter((s) => s.hasMatch)
-    .sort((a, b) => b.score - a.score)
+  const matched = scored.filter((s) => s.hasMatch);
+  const maxRrf = matched.reduce((max, s) => Math.max(max, s.rrfScore), 0) || 1;
+
+  return matched
+    .map((s) => {
+      // 직접 매칭(태그/제목) 그룹이 상세 설명 단독 매칭보다 항상 우선하며,
+      // 같은 그룹 내에서는 검색어 적합도(35%) + 최대 혜택 가치 점수(65%)로 정렬
+      const relevanceNormalized = (s.rrfScore / maxRrf) * 100;
+      const directGroupBonus = s.isDirectMatch ? 1000 : 0;
+      const finalScore =
+        directGroupBonus + relevanceNormalized * 0.35 + s.benefitValue.totalScore * 0.65;
+
+      return { ...s, finalScore };
+    })
+    .sort((a, b) => {
+      if (b.finalScore !== a.finalScore) {
+        return b.finalScore - a.finalScore;
+      }
+      if (b.benefitValue.estimatedMonthlyCap !== a.benefitValue.estimatedMonthlyCap) {
+        return b.benefitValue.estimatedMonthlyCap - a.benefitValue.estimatedMonthlyCap;
+      }
+      return b.benefitValue.effectiveRate - a.benefitValue.effectiveRate;
+    })
     .map((s) => s.item);
 }
 

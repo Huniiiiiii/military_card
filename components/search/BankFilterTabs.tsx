@@ -9,10 +9,10 @@ interface BankFilterTabsProps {
 }
 
 const BANKS: Array<{ id: BankName | 'ALL'; label: string; activeColor: string }> = [
-  { id: 'ALL', label: '전체 카드', activeColor: 'bg-slate-900 text-white border-slate-900' },
-  { id: '신한은행', label: '신한카드', activeColor: 'bg-blue-600 text-white border-blue-600' },
-  { id: '하나은행', label: '하나카드', activeColor: 'bg-teal-600 text-white border-teal-600' },
-  { id: 'IBK기업은행', label: 'IBK기업', activeColor: 'bg-indigo-600 text-white border-indigo-600' },
+  { id: 'ALL', label: '전체', activeColor: 'bg-slate-900 text-white border-slate-900' },
+  { id: '신한은행', label: '신한', activeColor: 'bg-blue-600 text-white border-blue-600' },
+  { id: '하나은행', label: '하나', activeColor: 'bg-teal-600 text-white border-teal-600' },
+  { id: 'IBK기업은행', label: 'IBK', activeColor: 'bg-indigo-600 text-white border-indigo-600' },
 ];
 
 export function BankFilterTabs({ selectedBank, onChange }: BankFilterTabsProps) {

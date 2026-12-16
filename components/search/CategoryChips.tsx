@@ -35,7 +35,7 @@ export function CategoryChips({ selectedCategory, onChange }: CategoryChipsProps
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
-            {cat === 'ALL' ? '전체 카테고리' : cat}
+            {cat === 'ALL' ? '전체' : cat}
           </button>
         );
       })}

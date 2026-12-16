@@ -50,7 +50,7 @@ export default function ProfilePage() {
   };
 
   const handleReset = () => {
-    if (confirm('프로필 설정을 기본값으로 초기화하시겠습니까?')) {
+    if (confirm('입력한 카드와 급여은행 정보를 모두 지울까요?')) {
       saveProfile(DEFAULT_USER_PROFILE);
       setIsSaved(true);
     }
@@ -72,16 +72,16 @@ export default function ProfilePage() {
           className="flex items-center gap-1 text-[11px] text-slate-600 hover:text-red-600 font-medium transition-colors"
         >
           <RotateCcw className="w-3 h-3" />
-          초기화
+          모두 지우기
         </button>
       </div>
 
       <div>
         <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-          내 병역 & 카드 프로필
+          내 카드와 급여은행
         </h1>
         <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-          프로필에 등록한 정보에 맞춰 맞춤 혜택을 필터링하고 급여 이체 우대 조건을 계산합니다.
+          가진 카드와 급여은행을 알려주시면 받을 수 있는 혜택을 바로 추려드려요.
         </p>
       </div>
 
@@ -89,16 +89,14 @@ export default function ProfilePage() {
       <div className="p-3.5 bg-indigo-50/80 border border-indigo-200/80 rounded-2xl flex items-start gap-2.5 text-xs text-indigo-950">
         <AlertCircle className="w-4 h-4 text-[#4F46E5] shrink-0 mt-0.5" />
         <p className="text-[11px] leading-relaxed">
-          <strong>안내:</strong> 프로필은 브라우저(localStorage)에만 안전하게 보관됩니다.
-          급여 이체 선택값은 검색 및 필터 목적이며, 서비스가 실제 계좌 금융 거래를 검증한 것이 아닙니다.
-          전월실적 조건은 입력받지 않고 카드 약관 구간을 안내합니다.
+          입력한 정보는 이 기기에만 저장돼요. 실제 계좌와 연결되지 않으며, 맞춤 혜택을 찾기 위한 용도로만 쓰여요.
         </p>
       </div>
 
       {/* 1. 보유 나라사랑카드 선택 */}
       <div className="space-y-2.5">
         <label className="block text-xs font-bold text-slate-900">
-          보유 나라사랑카드 선택 (다중 선택 가능)
+          가지고 있는 나라사랑카드 (여러 개 고를 수 있어요)
         </label>
         <div className="space-y-2">
           {CARDS_OPTIONS.map((c) => {
@@ -135,7 +133,7 @@ export default function ProfilePage() {
       {/* 2. 군 급여 이체 은행 */}
       <div className="space-y-2">
         <label className="block text-xs font-bold text-slate-900">
-          군 급여 이체 은행 (우대 혜택 필터링용)
+          군 급여를 받는 은행
         </label>
         <div className="grid grid-cols-2 gap-2">
           {SALARY_BANKS.map((bank) => {
@@ -197,7 +195,7 @@ export default function ProfilePage() {
       {/* 4. 입대 날짜 */}
       <div className="space-y-2">
         <label className="block text-xs font-bold text-slate-900">
-          입대 날짜
+          입대일
         </label>
         <input
           type="date"
@@ -215,13 +213,13 @@ export default function ProfilePage() {
           onClick={handleSave}
           className="w-full py-3.5 bg-[#4F46E5] hover:bg-indigo-700 active:scale-[0.99] text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
         >
-          <span>프로필 설정 저장하기</span>
+          <span>내 조건 저장하기</span>
         </button>
 
         {isSaved && (
           <div className="mt-2.5 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-medium text-center flex items-center justify-center gap-1.5 animate-in fade-in duration-200">
             <Check className="w-4 h-4 text-emerald-600" />
-            <span>프로필이 저장되었습니다.</span>
+            <span>저장했어요. 이제 내 조건에 맞는 혜택을 볼 수 있어요.</span>
           </div>
         )}
       </div>

@@ -20,7 +20,7 @@ export function SearchBar({ value, onChange, onSelectTag }: SearchBarProps) {
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="가맹점, 혜택 키워드 검색 (예: PX, 배달, 교통)"
+          placeholder="올영, 스벅, PX 등 어디서 쓰시나요?"
           className="w-full bg-slate-100/90 text-slate-900 placeholder:text-slate-600 pl-10 pr-9 py-2.5 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all border border-transparent focus:border-blue-400"
         />
         {value && (

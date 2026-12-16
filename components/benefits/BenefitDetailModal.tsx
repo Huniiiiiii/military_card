@@ -51,7 +51,7 @@ export function BenefitDetailModal({
             <span className="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-700">
               {benefit.bank_name}
             </span>
-            <span className="text-xs text-slate-600 font-medium">상세 혜택 안내</span>
+            <span className="text-xs text-slate-600 font-medium">혜택 자세히 보기</span>
           </div>
           <button
             onClick={onClose}
@@ -85,15 +85,15 @@ export function BenefitDetailModal({
           {/* 핵심 요약 하이라이트 카드 */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="bg-blue-50/70 p-3 rounded-xl border border-blue-100/80">
-              <span className="text-[11px] font-semibold text-blue-600 block">전월 실적 조건</span>
+              <span className="text-[11px] font-semibold text-blue-600 block">지난달 실적 조건</span>
               <span className="text-xs font-bold text-blue-950 mt-0.5 block">
                 {isMilitaryPayWaivedForMe
-                  ? `실적 면제 (기본: ${summary.performanceRangeText})`
+                  ? `실적 조건 없음 (기본: ${summary.performanceRangeText})`
                   : summary.performanceRangeText}
               </span>
             </div>
             <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-100/80">
-              <span className="text-[11px] font-semibold text-amber-700 block">최대 제공 한도</span>
+              <span className="text-[11px] font-semibold text-amber-700 block">최대 혜택 한도</span>
               <span className="text-xs font-bold text-amber-950 mt-0.5 block">
                 {summary.maxBenefitText}
               </span>
@@ -121,7 +121,7 @@ export function BenefitDetailModal({
                   }`}
                 >
                   {militaryPay.label}
-                  {isMySalaryBank && ' · 내 급여은행 적용'}
+                  {isMySalaryBank && ' · 내 급여은행으로 적용 중'}
                 </span>
                 <p
                   className={`text-[11px] mt-0.5 leading-relaxed ${
@@ -140,18 +140,18 @@ export function BenefitDetailModal({
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-blue-600" />
-                  전월 실적 구간별 혜택 표
+                  지난달 실적별 혜택
                 </h3>
-                <span className="text-[10px] text-slate-600">공식 약관 기준</span>
+                <span className="text-[10px] text-slate-600">약관 기준</span>
               </div>
 
               <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                      <th className="py-2 px-3">전월 이용 실적</th>
+                      <th className="py-2 px-3">지난달 실적</th>
                       <th className="py-2 px-3 text-right">월 최대 혜택</th>
-                      <th className="py-2 px-3 text-right">이용 횟수/조건</th>
+                      <th className="py-2 px-3 text-right">횟수·조건</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
@@ -175,7 +175,7 @@ export function BenefitDetailModal({
                       const countText = tier.monthly_count_limit
                         ? `월 ${tier.monthly_count_limit}회`
                         : tier.conditions?.military_pay_transfer
-                        ? '급여이체자'
+                        ? '급여 우대'
                         : '제한 없음';
 
                       return (
@@ -200,7 +200,7 @@ export function BenefitDetailModal({
           ) : rules.spend_requirement_waived ? (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>이 혜택은 전월 이용 실적에 관계없이 기본 제공되는 혜택입니다.</span>
+              <span>지난달 실적과 상관없이 기본으로 받을 수 있어요.</span>
             </div>
           ) : null}
 
@@ -210,16 +210,16 @@ export function BenefitDetailModal({
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                   <Tag className="w-4 h-4 text-emerald-600" />
-                  건당 결제금액별 혜택 구간
+                  결제 금액별 혜택
                 </h3>
               </div>
               <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                      <th className="py-2 px-3">건당 결제 금액</th>
+                      <th className="py-2 px-3">한 번 결제할 때</th>
                       <th className="py-2 px-3 text-center">할인율</th>
-                      <th className="py-2 px-3 text-right">일/월 한도</th>
+                      <th className="py-2 px-3 text-right">일·월 한도</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
@@ -251,12 +251,11 @@ export function BenefitDetailModal({
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="text-xs font-bold text-amber-900">
-                    카드 전체 통합 캐시백 한도 적용 혜택
+                    카드 통합 한도가 적용되는 혜택이에요
                   </h4>
                   <p className="text-[11px] text-amber-700 mt-0.5 leading-relaxed">
-                    본 혜택은 개별 한도 외에도 카드사의{' '}
-                    <strong>라이프 서비스 통합 월 한도</strong> 내에서만 제공됩니다.
-                    다른 통합 한도 대상 혜택과 한도를 공유합니다.
+                    이 혜택은 다른 생활 혜택과 <strong>월 한도를 함께 써요.</strong>{' '}
+                    지난달 실적에 따른 통합 한도 안에서 받을 수 있어요.
                   </p>
                 </div>
               </div>
@@ -264,7 +263,7 @@ export function BenefitDetailModal({
               {/* 통합 한도 구간표 */}
               <div className="bg-white rounded-xl border border-amber-200 overflow-hidden text-xs">
                 <div className="bg-amber-100/70 px-3 py-1.5 font-bold text-amber-900 text-[11px] flex justify-between">
-                  <span>전월 실적 (카드 전체)</span>
+                  <span>지난달 카드 실적</span>
                   <span>통합 월 한도</span>
                 </div>
                 <div className="divide-y divide-slate-100 px-3 py-1">
@@ -289,7 +288,7 @@ export function BenefitDetailModal({
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
               <Info className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold text-slate-700 block">적용 메모</span>
+                <span className="font-bold text-slate-700 block">알아두세요</span>
                 <p className="mt-0.5 leading-relaxed">{rules.rule_notes}</p>
               </div>
             </div>
@@ -298,7 +297,7 @@ export function BenefitDetailModal({
           {/* 태그 리스트 */}
           <div>
             <span className="text-[11px] font-semibold text-slate-600 block mb-1.5">
-              관련 검색 태그
+              관련 키워드
             </span>
             <div className="flex items-center gap-1.5 flex-wrap">
               {benefit.search_tags.map((tag, idx) => (
@@ -319,7 +318,7 @@ export function BenefitDetailModal({
             onClick={onClose}
             className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-colors shadow-sm"
           >
-            확인 및 닫기
+            닫기
           </button>
         </div>
       </div>

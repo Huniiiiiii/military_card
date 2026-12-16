@@ -75,7 +75,7 @@ export default function FavoritesPage() {
       <div>
         <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">찜한 혜택</h1>
         <p className="text-xs text-slate-500 mt-1">
-          자주 사용하는 군 장병 혜택을 모아두고 빠르게 확인하세요.
+          자주 쓰는 혜택을 모아두고 바로 꺼내 보세요.
         </p>
       </div>
 
@@ -100,7 +100,7 @@ export default function FavoritesPage() {
           <div className="space-y-1">
             <h2 className="text-sm font-bold text-slate-800">아직 찜한 혜택이 없어요</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              혜택 검색 결과에서 하트 아이콘을 눌러 관심 혜택을 저장해 보세요.
+              마음에 드는 혜택의 하트를 누르면 여기에 차곡차곡 모여요.
             </p>
           </div>
           <Link

@@ -37,10 +37,10 @@ export default function AdminLoginPage() {
       if (result.success) {
         router.push('/admin');
       } else {
-        setError(result.error || '로그인에 실패했습니다.');
+        setError(result.error || '이메일이나 비밀번호를 다시 확인해 주세요.');
       }
     } catch {
-      setError('로그인 처리 중 오류가 발생했습니다.');
+      setError('잠시 문제가 생겼어요. 다시 시도해 주세요.');
     } finally {
       setLoading(false);
     }

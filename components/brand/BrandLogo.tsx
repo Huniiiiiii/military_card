@@ -79,7 +79,7 @@ export function BrandLogo({ className = '' }: BrandLogoProps) {
         onClick={handleSubtitleTap}
         className="text-[11px] font-semibold text-slate-400 tracking-tight mt-1"
       >
-        나라사랑카드 통합 혜택 검색
+        나라사랑카드 혜택 한눈에 찾기
       </span>
     </div>
   );

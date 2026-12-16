@@ -2,7 +2,11 @@
 
 import React, { useState } from 'react';
 import { BankName, Benefit } from '@/types';
-import { formatBenefit, getMilitaryPayInfo } from '@/lib/benefit-calculator';
+import {
+  formatBenefit,
+  getMilitaryPayInfo,
+  NO_PERFORMANCE_REQUIREMENT_TEXT,
+} from '@/lib/benefit-calculator';
 import {
   Landmark,
   Banknote,
@@ -57,14 +61,14 @@ function getRateBadgeParts(benefit: Benefit): { main: string; sub: string } {
   }
 
   if (rules.benefit_type === 'free_item' || rules.benefit_type === 'free_access') {
-    return { main: '무료', sub: '무료 제공' };
+    return { main: '무료', sub: '이용 혜택' };
   }
 
   if (rules.benefit_type === 'insurance') {
     return { main: '무료', sub: '보험 보장' };
   }
 
-  return { main: '혜택', sub: '상세 참고' };
+  return { main: '혜택', sub: '자세히 보기' };
 }
 
 export function BenefitCard({
@@ -95,7 +99,7 @@ export function BenefitCard({
   const isWaivedOrFree = isAlwaysWaived || (isMilitaryPayWaived && isMySalaryBank);
 
   const hasSpendRequirement =
-    !isWaivedOrFree && summary.performanceRangeText !== '전월실적 조건 없음';
+    !isWaivedOrFree && summary.performanceRangeText !== NO_PERFORMANCE_REQUIREMENT_TEXT;
 
   const iconTheme =
     benefit.bank_name === 'IBK기업은행'
@@ -117,7 +121,7 @@ export function BenefitCard({
           <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
             {isBestMatch && (
               <span className="inline-block px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold">
-                추천 혜택
+                최대 혜택 추천
               </span>
             )}
             {militaryPay.isRelated && (
@@ -197,15 +201,15 @@ export function BenefitCard({
             </div>
             <p className="text-xs text-[#059669] mt-1 leading-relaxed">
               {rules.spend_requirement_waived
-                ? '전월 실적 조건 없이 즉시 할인 혜택을 받을 수 있습니다.'
-                : '군 급여 이체 조건 달성 시 전월 실적 없이 혜택이 제공됩니다.'}
+                ? '지난달 실적과 상관없이 바로 받을 수 있어요.'
+                : '군 급여를 이 은행으로 받으면 지난달 실적이 없어도 돼요.'}
             </p>
           </div>
         ) : hasSpendRequirement ? (
           <div className="mt-3.5 bg-[#F8FAFC] border border-slate-100 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
             <AlertTriangle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span className="text-xs font-medium text-slate-600">
-              {summary.performanceRangeText} 시 제공
+              {summary.performanceRangeText}일 때 받을 수 있어요
             </span>
           </div>
         ) : (
@@ -215,7 +219,7 @@ export function BenefitCard({
               {rules.rule_notes ||
                 (militaryPay.isRelated
                   ? militaryPay.description
-                  : '나라사랑카드 결제 시 자동 적용')}
+                  : '나라사랑카드로 결제하면 바로 적용돼요')}
             </span>
           </div>
         )}
@@ -227,7 +231,7 @@ export function BenefitCard({
             onClick={() => setIsExpanded((prev) => !prev)}
             className="w-full flex items-center justify-between text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
           >
-            <span>{isBestMatch ? '상세 혜택 및 유의사항' : '상세 보기'}</span>
+            <span>{isExpanded ? '한도·가맹점 접기' : '한도·가맹점 미리보기'}</span>
             {isExpanded ? (
               <ChevronUp className="w-4 h-4 text-slate-400" />
             ) : (
@@ -259,7 +263,7 @@ export function BenefitCard({
                 onClick={() => onSelect(benefit)}
                 className="w-full mt-1 py-2 px-3 rounded-xl bg-slate-50 hover:bg-indigo-50 text-[#4F46E5] font-bold text-xs flex items-center justify-center gap-1 transition-colors"
               >
-                <span>실적 구간 및 전체 약관 보기</span>
+                <span>실적별 한도와 조건 자세히 보기</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>

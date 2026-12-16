@@ -42,7 +42,7 @@ export function ProfileFilterBar({
           </span>
         ) : (
           <Link href="/profile" className="underline text-[10px] text-blue-600 ml-0.5" onClick={(e) => e.stopPropagation()}>
-            설정
+            고르기
           </Link>
         )}
         {ownedOnly && <Check className="w-3 h-3 text-blue-600 ml-0.5" />}
@@ -59,7 +59,7 @@ export function ProfileFilterBar({
       >
         <Landmark className="w-3.5 h-3.5" />
         <span>
-          {salaryBank ? `${salaryBank} 급여이체` : '급여이체 우대만'}
+          {salaryBank ? `${salaryBank} 급여 우대만` : '급여 우대만 보기'}
         </span>
         {salaryTransferOnly && <Check className="w-3 h-3 text-emerald-600 ml-0.5" />}
       </button>

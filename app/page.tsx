@@ -80,12 +80,12 @@ const CATEGORY_DISPLAY_MAP: Record<string, string> = {
 };
 
 const ROLLING_PLACEHOLDERS = [
-  '예) 올영, 다이소 할인 쿠폰',
-  '예) 스벅, 메가커피 카페 할인',
-  '예) PX 군마트 최대 50% 혜택',
-  '예) 신한, 하나, IBK 은행별 혜택',
-  '예) 배민, 쿠팡이츠 배달 캐시백',
-  '예) KTX, SRT 휴가 기차 할인',
+  '올영, 다이소 할인 찾아보기',
+  '스벅, 메가커피 할인 찾아보기',
+  'PX·군마트 최대 50% 할인',
+  '신한·하나·IBK 카드 혜택 비교',
+  '배민, 쿠팡이츠 배달 캐시백',
+  'KTX, SRT 휴가 기차 할인',
 ];
 
 const ROLLING_PLACEHOLDER_ITEMS = [...ROLLING_PLACEHOLDERS, ROLLING_PLACEHOLDERS[0]];
@@ -375,22 +375,22 @@ export default function HomePage() {
 
   const profileStatusText =
     ownedCardCount > 0 && hasSalaryBank
-      ? `보유 카드 ${ownedCardCount}개 · ${profile.salary_bank} 급여이체 적용 중`
+      ? `내 카드 ${ownedCardCount}개 · ${profile.salary_bank} 급여 기준 최대 혜택순`
       : hasSalaryBank
-      ? `${profile.salary_bank} 급여이체 프로필 적용 중`
+      ? `${profile.salary_bank} 급여 우대 기준 최대 혜택순`
       : ownedCardCount > 0
-      ? `내 보유 카드 ${ownedCardCount}개 설정됨`
-      : '전체 카드 프로필 적용 중';
+      ? `내 카드 ${ownedCardCount}개 기준 최대 혜택순`
+      : '가장 크게 받을 수 있는 혜택순으로 보고 있어요';
 
   const profileCtaText =
     ownedCardCount > 0 || hasSalaryBank
-      ? `내 프로필 관리 (${[
+      ? `내 카드·급여은행 바꾸기 (${[
           ownedCardCount > 0 ? `카드 ${ownedCardCount}개` : null,
           hasSalaryBank ? `${profile.salary_bank} 급여` : null,
         ]
           .filter(Boolean)
           .join(' · ')})`
-      : '프로필 등록하기';
+      : '내 카드 등록하고 맞춤 혜택 보기';
 
   // ------------------------------------------------------------------
   // 1. 홈 랜딩 화면 (이미지 1)
@@ -448,7 +448,7 @@ export default function HomePage() {
                   onClick={clearSearches}
                   className="text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors"
                 >
-                  전체 삭제
+                  모두 지우기
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -483,7 +483,7 @@ export default function HomePage() {
 
           {/* 3. 자주 찾는 혜택 (4개 아이콘 그리드) */}
           <section className="space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">자주 찾는 혜택</h2>
+            <h2 className="text-sm font-extrabold text-slate-900">많이 찾는 혜택</h2>
             <div className="grid grid-cols-4 gap-3">
               {QUICK_CATEGORIES.map((item) => {
                 const Icon = item.icon;
@@ -517,7 +517,7 @@ export default function HomePage() {
 
           {/* 5. 실시간 검색 순위 */}
           <section className="space-y-2.5">
-            <h2 className="text-sm font-extrabold text-slate-900">실시간 검색 순위</h2>
+            <h2 className="text-sm font-extrabold text-slate-900">지금 인기 있는 혜택</h2>
             <div className="space-y-1">
               {POPULAR_KEYWORDS.map((item) => (
                 <button
@@ -580,7 +580,7 @@ export default function HomePage() {
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder={activeCategoryLabel || '가맹점, 줄임말(올영·스벅), 은행 검색'}
+            placeholder={activeCategoryLabel || '올영, 스벅, 은행 이름으로 찾아보세요'}
             className="w-full bg-[#F1F5F9] text-slate-900 placeholder:text-slate-600 pl-9 pr-8 py-2 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:bg-white transition-all"
           />
           {keyword && (
@@ -640,7 +640,7 @@ export default function HomePage() {
                   : 'bg-white border-slate-200 text-slate-600'
               }`}
             >
-              {hasSalaryBank ? `${profile.salary_bank} 급여이체 우대만 보기` : '급여이체 우대만 보기'}
+              {hasSalaryBank ? `${profile.salary_bank} 급여 우대만 보기` : '급여 우대 혜택만 보기'}
             </button>
             <button
               type="button"
@@ -648,7 +648,7 @@ export default function HomePage() {
               className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 font-medium"
             >
               <RefreshCcw className="w-3 h-3" />
-              초기화
+              조건 지우기
             </button>
           </div>
         </div>
@@ -660,11 +660,11 @@ export default function HomePage() {
           <div>
             <div className="text-[19px] font-extrabold text-slate-900 tracking-tight flex items-center gap-1.5">
               <span>
-                검색 결과 <span className="text-[#4F46E5]">{benefits.length}</span>건
+                혜택 <span className="text-[#4F46E5]">{benefits.length}</span>개
               </span>
               {isPending && (
                 <span className="text-[11px] font-medium text-[#4F46E5] animate-pulse">
-                  검색 중...
+                  찾는 중...
                 </span>
               )}
             </div>
@@ -677,10 +677,10 @@ export default function HomePage() {
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-[#4F46E5] text-[11px] font-semibold">
                   <Sparkles className="w-3 h-3" />
                   {isNormalizing
-                    ? 'AI 검색어 정리 중...'
+                    ? '비슷한 혜택을 함께 찾고 있어요...'
                     : activeNormalizedKeywords.length > 0
-                    ? `AI 검색어: ${activeNormalizedKeywords.join(' · ')}`
-                    : `연관 검색: ${localExpandedKeywords.join(' · ')}`}
+                    ? `함께 찾은 키워드: ${activeNormalizedKeywords.join(' · ')}`
+                    : `비슷한 키워드: ${localExpandedKeywords.join(' · ')}`}
                 </span>
               </div>
             )}
@@ -725,8 +725,8 @@ export default function HomePage() {
             href="/profile"
             className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-100 text-xs text-indigo-700 font-semibold"
           >
-            <span>보유 카드를 선택하면 내 카드 혜택만 모아볼 수 있어요</span>
-            <span className="underline shrink-0 ml-2">설정하기</span>
+            <span>가지고 있는 카드를 고르면 내 혜택만 모아볼 수 있어요</span>
+            <span className="underline shrink-0 ml-2">카드 고르기</span>
           </Link>
         )}
 
@@ -752,9 +752,9 @@ export default function HomePage() {
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-sm font-bold text-slate-800">조건에 맞는 혜택이 없습니다</h4>
+              <h4 className="text-sm font-bold text-slate-800">딱 맞는 혜택을 아직 못 찾았어요</h4>
               <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-                검색어나 필터 조건을 변경해 보세요.
+                가게 이름을 다르게 입력하거나, 선택한 조건을 풀어볼까요?
               </p>
             </div>
             <button
@@ -762,7 +762,7 @@ export default function HomePage() {
               onClick={handleResetFilters}
               className="px-4 py-2 bg-[#4F46E5] hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors"
             >
-              모든 필터 초기화
+              전체 혜택 다시 보기
             </button>
           </div>
         )}

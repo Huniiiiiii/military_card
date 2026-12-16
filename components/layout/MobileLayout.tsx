@@ -18,8 +18,8 @@ export function MobileLayout({ children }: MobileLayoutProps) {
   }
 
   const navItems = [
-    { href: '/', label: '혜택 검색', icon: Search, active: pathname === '/' },
-    { href: '/profile', label: '내 프로필', icon: UserCircle2, active: pathname === '/profile' },
+    { href: '/', label: '혜택 찾기', icon: Search, active: pathname === '/' },
+    { href: '/profile', label: '내 카드', icon: UserCircle2, active: pathname === '/profile' },
     { href: '/favorites', label: '찜한 혜택', icon: Heart, active: pathname === '/favorites' },
   ];
 
