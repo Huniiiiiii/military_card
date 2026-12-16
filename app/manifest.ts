@@ -11,6 +11,13 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#F9FAFC',
     theme_color: '#4F46E5',
     lang: 'ko',
+    icons: [
+      {
+        src: '/nasapick-icon.png',
+        sizes: '512x512',
+        type: 'image/png',
+      },
+    ],
   };
 }
 

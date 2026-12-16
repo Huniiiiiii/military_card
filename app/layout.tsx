@@ -59,6 +59,11 @@ export const metadata: Metadata = {
   alternates: {
     canonical: '/',
   },
+  icons: {
+    icon: '/nasapick-icon.png',
+    shortcut: '/nasapick-icon.png',
+    apple: '/nasapick-icon.png',
+  },
   openGraph: {
     type: 'website',
     locale: 'ko_KR',
@@ -66,11 +71,20 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: '/nasapick-og.png',
+        width: 1200,
+        height: 630,
+        alt: SITE_TITLE,
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    images: ['/nasapick-og.png'],
   },
   robots: {
     index: true,
