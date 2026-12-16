@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useTransition, useMemo, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Benefit, BankName, CardRule, SearchFilterState } from '@/types';
 import { getBenefitRepository } from '@/lib/repositories';
 import { parseBankQuery, getLocalExpandedKeywords } from '@/lib/repositories/benefit-search-helper';
@@ -100,19 +101,26 @@ const CATEGORY_DISPLAY_MAP: Record<string, string> = {
 };
 
 const ROLLING_PLACEHOLDERS = [
+  '잠깐! 여기 나라사랑카드 되나?',
   '올영, 다이소 할인 찾아보기',
-  '스벅, 메가커피 할인 찾아보기',
+  '결제 전에 3초만 검색해 보세요',
+  '스벅, 메가커피 최대 20% 캐시백',
+  '그냥 긁기 아까운 혜택, 바로 확인!',
   'PX·군마트 최대 50% 할인',
-  '신한·하나·IBK 카드 혜택 비교',
+  '휴가 나왔는데 어디서 할인받지?',
   '배민, 쿠팡이츠 배달 캐시백',
+  '내 카드 중에 뭐가 제일 이득일까?',
   'KTX, SRT 휴가 기차 할인',
 ];
 
 const ROLLING_PLACEHOLDER_ITEMS = [...ROLLING_PLACEHOLDERS, ROLLING_PLACEHOLDERS[0]];
 const PLACEHOLDER_INTERVAL_MS = 10000;
 const PLACEHOLDER_TRANSITION_MS = 500;
+const ADMIN_TAP_THRESHOLD = 5;
+const ADMIN_TAP_RESET_MS = 1500;
 
 export default function HomePage() {
+  const router = useRouter();
   const [keyword, setKeyword] = useState('');
   const [bankFilter, setBankFilter] = useState<BankName | 'ALL'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -149,8 +157,36 @@ export default function HomePage() {
 
   const resultsInputRef = useRef<HTMLInputElement>(null);
   const ownedDropdownRef = useRef<HTMLDivElement>(null);
+  const adminTapCountRef = useRef(0);
+  const adminTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTrackedSearchRef = useRef<string>('');
   const repository = useMemo(() => getBenefitRepository(), []);
+
+  useEffect(() => {
+    return () => {
+      if (adminTapTimerRef.current) {
+        clearTimeout(adminTapTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleAdminHeadingTap = () => {
+    adminTapCountRef.current += 1;
+
+    if (adminTapTimerRef.current) {
+      clearTimeout(adminTapTimerRef.current);
+    }
+
+    if (adminTapCountRef.current >= ADMIN_TAP_THRESHOLD) {
+      adminTapCountRef.current = 0;
+      router.push('/admin');
+      return;
+    }
+
+    adminTapTimerRef.current = setTimeout(() => {
+      adminTapCountRef.current = 0;
+    }, ADMIN_TAP_RESET_MS);
+  };
 
   useEffect(() => {
     if (!showOwnedCardMenu) return;
@@ -580,7 +616,12 @@ export default function HomePage() {
 
           {/* 3. 자주 찾는 혜택 (4개 아이콘 그리드) */}
           <section className="space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">많이 찾는 혜택</h2>
+            <h2
+              onClick={handleAdminHeadingTap}
+              className="text-sm font-extrabold text-slate-900 select-none inline-block"
+            >
+              많이 찾는 혜택
+            </h2>
             <div className="grid grid-cols-4 gap-3">
               {QUICK_CATEGORIES.map((item) => {
                 const Icon = item.icon;
