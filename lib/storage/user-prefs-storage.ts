@@ -6,7 +6,7 @@ const RECENT_SEARCHES_KEY = 'hyetaekmoa_recent_searches_v1';
 const FAVORITES_KEY = 'hyetaekmoa_favorites_v1';
 const PREFS_EVENT = 'hyetaekmoa-prefs-change';
 
-const DEFAULT_RECENT_SEARCHES = ['스타벅스', '기차 할인', 'PX'];
+const DEFAULT_RECENT_SEARCHES: string[] = [];
 const EMPTY_FAVORITES: string[] = [];
 
 let cachedRecentRaw: string | null = null;
